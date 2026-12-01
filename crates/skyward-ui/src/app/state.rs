@@ -175,6 +175,16 @@ pub struct State {
     pub choosing: Wanted,
     /// Installing a module from a zip under way, or how that last ended.
     pub module_job: Option<ModuleJob>,
+    /// The page asked for while the data partition was closed, which opens
+    /// once the partition has: the modules page, which is read from it.
+    pub decrypt_after: Option<Screen>,
+    /// Whether the page that opens the partition has been put in front of
+    /// the home page as the recovery came up.
+    pub decrypt_prompted: bool,
+    /// Whether the screen lock typed now is to be kept for the starts to
+    /// come, and whether one is kept already.
+    pub keep_lock: bool,
+    pub kept_lock: bool,
     /// Where an update the system installed stands, as the runtime last
     /// read it.
     pub update: Standing,
@@ -282,6 +292,10 @@ impl Default for State {
             module_chosen: 0,
             choosing: Wanted::Package,
             module_job: None,
+            decrypt_after: None,
+            decrypt_prompted: false,
+            keep_lock: false,
+            kept_lock: false,
             update: Standing::None,
             wlan: None,
             joining: None,

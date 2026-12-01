@@ -678,6 +678,10 @@ enter_lock_of = "ユーザー {user} の画面ロックを入力"
 checking = "確認中"
 to_see_files = "復号するとデバイス内のファイルを表示できます"
 
+remember = "パスワードを記憶"
+remember_note = "起動時に自動で復号。違えば削除されます"
+lock_forgotten = "保存したパスワードが違ったため削除しました"
+
 [install]
 current_system = "現在のシステム"
 security_patch = "セキュリティパッチ"

@@ -6,6 +6,7 @@ use crate::relabel;
 use crate::input::{monotonic_ms, Event, Inputs};
 use crate::merge;
 use crate::modules;
+use crate::secret;
 use crate::partwork;
 use crate::pty;
 use crate::readings::{Reading, Readings};
@@ -1217,6 +1218,15 @@ struct Pages<'a> {
     /// and the users whose own files are still closed once it is open.
     decryptor: Option<Decryptor>,
     closed: Vec<Closed>,
+    /// The screen lock the user asked to be kept, so that the pages come up
+    /// without a word typed, and whether it has been tried this start.
+    kept_lock: Option<String>,
+    lock_tried: bool,
+    /// What was typed and is to be kept once the files it opens are open.
+    keeping: Option<String>,
+    /// Whether the screen lock being tried is the one kept, which is taken
+    /// away if it opens nothing.
+    from_kept: bool,
     /// Work on whole partitions under way.
     part_worker: Option<partwork::Worker>,
     /// Copying, moving or deleting under way.
@@ -1340,6 +1350,13 @@ impl<'a> Pages<'a> {
             app.set_boot_slots(read_slots());
         }
         app.set_asked(asked(&request));
+        // A screen lock the user asked to be kept opens their files as the
+        // pages come up, and the switch that asked for it says so.
+        let kept_lock = secret::read();
+        if kept_lock.is_some() {
+            skyward_sys::kmsg("a screen lock is kept, and opens the pages as they come up")?;
+        }
+        app.set_kept(kept_lock.is_some());
         let screen = Canvas::new(w, h);
         // A page sliding over another draws on three screens' worth of canvas
         // besides the panel's: made ready now, the first slide finds them so.
@@ -1413,6 +1430,10 @@ impl<'a> Pages<'a> {
             programs,
             dump,
             app,
+            kept_lock,
+            lock_tried: false,
+            keeping: None,
+            from_kept: false,
             info,
             unread,
             fonts,
@@ -2424,10 +2445,61 @@ impl Pages<'_> {
             decrypt::Ended::Unlocked(Ok(still)) => {
                 self.closed = still;
                 show_closed(&mut self.app, &self.closed)?;
+                // Every user's files open, what was typed is kept, if the
+                // page was asked to keep it.
+                if self.closed.is_empty()
+                    && let Some(code) = self.keeping.take()
+                {
+                    match secret::write(&code) {
+                        Ok(()) => {
+                            skyward_sys::kmsg("the screen lock is kept for the starts to come")?;
+                            self.kept_lock = Some(code);
+                            self.app.set_kept(true);
+                        }
+                        Err(e) => {
+                            skyward_sys::kmsg(&format!("the screen lock was not kept: {e:#}"))?;
+                            self.app.report(&format!("{e:#}"), now);
+                        }
+                    }
+                }
             }
             decrypt::Ended::Unlocked(Err(why)) => {
-                skyward_sys::kmsg(&format!("what was entered did not open the user's files: {why}"))?;
-                self.app.unlock_failed(why, now);
+                // A screen lock that was kept and opens nothing is taken
+                // away, and the page asks for it again.
+                if self.from_kept {
+                    self.from_kept = false;
+                    self.kept_lock = None;
+                    skyward_sys::kmsg(&format!("the screen lock kept opened nothing: {why}"))?;
+                    if let Err(e) = secret::forget() {
+                        skyward_sys::kmsg(&format!("the screen lock kept was not taken away: {e:#}"))?;
+                    }
+                    self.app.lock_forgotten(now);
+                } else {
+                    skyward_sys::kmsg(&format!("what was entered did not open the user's files: {why}"))?;
+                    self.app.unlock_failed(why, now);
+                }
+            }
+        }
+        // A screen lock kept opens the user's files as the pages come up,
+        // and is given one try: the end above takes a wrong one away.
+        if !self.lock_tried
+            && self.decryptor.is_none()
+            && let Some(code) = self.kept_lock.clone()
+            && let Data::Locked { user, .. } = self.app.state.data
+        {
+            self.lock_tried = true;
+            self.from_kept = true;
+            let job = decrypt::Job::Unlock { closed: self.closed.clone(), user, credential: code.into_bytes() };
+            self.decryptor = Some(Decryptor::start(job)?);
+            skyward_sys::kmsg("the screen lock kept opens the user's files")?;
+        }
+        // The page behind the partition's is shown on its own now — the
+        // modules page, the home page's count, a place's folder — and what
+        // it shows is read from the partition it was waiting on.
+        if self.app.screen() != Screen::Decrypt {
+            let mut queue = VecDeque::from(self.app.arrive());
+            while let Some(fx) = queue.pop_front() {
+                queue.extend(self.effect(fx, now)?);
             }
         }
         // Screenshots taken while internal storage was closed go into
@@ -2631,10 +2703,20 @@ impl Pages<'_> {
                 ensure!(self.decryptor.is_none(), "the data partition is being opened already");
                 self.decryptor = Some(Decryptor::start(decrypt::Job::Open)?);
             }
-            Effect::Unlock { user, code } => {
+            Effect::Unlock { user, code, keep } => {
                 ensure!(self.decryptor.is_none(), "the data partition is being opened already");
+                // What is typed is kept once it has opened every file, so
+                // that a wrong one is never written down.
+                self.keeping = keep.then(|| code.clone());
+                self.from_kept = false;
                 let job = decrypt::Job::Unlock { closed: self.closed.clone(), user, credential: code.into_bytes() };
                 self.decryptor = Some(Decryptor::start(job)?);
+            }
+            Effect::ForgetSecret => {
+                secret::forget()?;
+                self.kept_lock = None;
+                self.lock_tried = true;
+                self.app.set_kept(false);
             }
             Effect::ReadDir(folder) => list(&mut self.app, folder)?,
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,

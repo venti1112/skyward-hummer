@@ -27,6 +27,8 @@ How a second system is packaged and started is in
 
 ![Decrypt data with the screen lock](slides/en/out/03-decrypt.png)
 
+The recovery comes up on the decrypt page and goes back to the page it was opened from once it has. The page offers to remember the password, which is kept in `/metadata/skyward/unlock` beside the settings, readable by root alone: the next start opens the partition with it, and one that does not work is deleted and typed again.
+
 ### Installing
 
 ![Four kinds of packages from three places](slides/en/out/04-install.png)

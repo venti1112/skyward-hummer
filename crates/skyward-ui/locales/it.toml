@@ -688,6 +688,10 @@ enter_lock_of = "Inserisci il blocco schermo dell'utente {user}"
 checking = "Verifica in corso"
 to_see_files = "Decripta per vedere i file del telefono"
 
+remember = "Ricorda la password"
+remember_note = "Apre la partizione all'avvio; se sbaglia, si cancella"
+lock_forgotten = "La password memorizzata non era giusta ed è cancellata"
+
 [install]
 current_system = "Sistema attuale"
 security_patch = "Patch di sicurezza"

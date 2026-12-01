@@ -683,6 +683,10 @@ enter_lock_of = "Kullanıcı {user} için ekran kilidini girin"
 checking = "Doğrulanıyor"
 to_see_files = "Telefonun dosyalarını görmek için şifreyi çözün"
 
+remember = "Parolayı hatırla"
+remember_note = "Açılışta bölümü açar; yanlışsa silinir"
+lock_forgotten = "Saklanan parola yanlıştı ve silindi"
+
 [install]
 current_system = "Geçerli sistem"
 security_patch = "Güvenlik yaması"

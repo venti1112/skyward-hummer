@@ -688,6 +688,10 @@ enter_lock_of = "Saisissez le code de l’utilisateur {user}"
 checking = "Vérification"
 to_see_files = "Déchiffrez pour voir les fichiers du téléphone"
 
+remember = "Mémoriser le mot de passe"
+remember_note = "Ouvre la partition au démarrage ; faux, il est supprimé"
+lock_forgotten = "Le mot de passe mémorisé a échoué et est supprimé"
+
 [install]
 current_system = "Système actuel"
 security_patch = "Correctif de sécurité"

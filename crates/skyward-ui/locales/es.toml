@@ -688,6 +688,10 @@ enter_lock_of = "Escribe el bloqueo de pantalla del usuario {user}"
 checking = "Comprobando"
 to_see_files = "Descifra para ver los archivos del teléfono"
 
+remember = "Recordar la contraseña"
+remember_note = "Abre la partición al iniciar; si falla, se borra"
+lock_forgotten = "La contraseña guardada no sirvió y se borró"
+
 [install]
 current_system = "Sistema actual"
 security_patch = "Parche de seguridad"

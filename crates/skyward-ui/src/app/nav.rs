@@ -90,6 +90,9 @@ impl App {
         let left = self.screen();
         match left {
             Screen::Mount => self.state.mount_failure = None,
+            // The partition's page went back without opening it: the page
+            // it was to open after it is not waited on any more.
+            Screen::Decrypt => self.state.decrypt_after = None,
             // A slot picked and not switched to is put down.
             Screen::Slot => self.state.next_slot = None,
             // So is a system; the page stays while the boot partitions are
@@ -301,6 +304,14 @@ impl App {
     /// how it learns which control a user's screen lock is answered with.
     pub(super) fn arrive_at(&mut self, s: Screen) -> Vec<Effect> {
         match s {
+            // A recovery comes up with the data partition closed, so the
+            // page that opens it stands in front of the home page — once.
+            // What that page goes back to is the home page under it.
+            Screen::Home if self.state.data == Data::Closed && !self.state.decrypt_prompted => {
+                self.state.decrypt_prompted = true;
+                self.open(Screen::Decrypt);
+                self.arrive_at(Screen::Decrypt)
+            }
             // The home page's row counts the modules once the partition
             // they are on is open; a phone whose partition is still closed
             // has nothing to count, and is asked for nothing.

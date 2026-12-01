@@ -26,6 +26,8 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
 ![用锁屏图案或密码解密 data 分区](slides/zh-CN/out/03-decrypt.png)
 
+恢复模式一启动就停在解密页，解开后直接回到上一页。密码输入页上可以勾选「记住密码」，密码会保存在 `/metadata/skyward/unlock`（仅 root 可读，和设置同一个位置），下次开机自动解密；哪次不对就自动删掉，回到输入页。
+
 ### 安装
 
 ![从三个来源安装四种安装包](slides/zh-CN/out/04-install.png)

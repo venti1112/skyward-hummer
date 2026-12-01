@@ -271,14 +271,14 @@ pub fn home(cx: &Ctx) -> Frame {
         out.extend(hits(&first.rows, &opens));
         y = first.bottom + t.m.card_gap;
     }
-    // The row says nothing of the partition: it leads to the page, which
-    // the decrypt page opens first while the owner's files are closed.
+    // The row says nothing of the partition, and leads to the page: while
+    // the owner's files are closed, the page that opens them stands in
+    // front of it, and the modules open once it has.
     let served = modules_value(cx);
     let mut modules = Row::new(l.pick(texts::page::ROOT_MODULES)).icon(SLATE, Icon::Module);
     if let Some(value) = &served {
         modules = modules.trail(Trail::Value(value));
     }
-    let to_modules = Action::Open(if cx.state.modules_reachable() { Screen::Modules } else { Screen::Decrypt });
     let tools = widgets::list(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
         Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
@@ -290,7 +290,7 @@ pub fn home(cx: &Ctx) -> Frame {
     out.extend(hits(&tools.rows, &[
         Action::Open(Screen::Install),
         Action::Open(Screen::Backup),
-        to_modules,
+        Action::Open(Screen::Modules),
         Action::Open(Screen::Restore),
         Action::Open(Screen::Mount),
         Action::Open(Screen::Decrypt),
@@ -496,7 +496,7 @@ pub fn mount(cx: &Ctx) -> Frame {
 
 /// Who made the recovery, and who brought it to this phone, as the About
 /// page names them under its version.
-const AUTHOR: &str = "© 2026 Kirk Lin · ported by venti1112";
+const AUTHOR: &str = "© 2026 Kirk Lin && venti1112";
 
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,
@@ -722,6 +722,13 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let room = m.w as f32 - m.title_x * 2.0;
     let more = widgets::centred(&mut c, &f.heading, &title, x, m.dp(130.0), m.dp(24.0), m.dp(TITLE_PITCH), t.pal.text, room);
     widgets::centred(&mut c, &f.body, note, x, m.dp(166.0) + more, m.sub_px, m.sub_pitch, t.pal.subtitle, room);
+    // The screen lock typed may be kept, so that the pages come up without
+    // a word typed; it is not kept unless asked for.
+    let remember = Row::new(l.pick(texts::decrypt::REMEMBER))
+        .subtitle(l.pick(texts::decrypt::REMEMBER_NOTE))
+        .trail(Trail::Switch(s.keep_lock));
+    let kept = widgets::list(&mut c, t, f, m.dp(196.0) + more, &[remember]);
+    out.extend(hits(&kept.rows, &[Action::Remember]));
     let mut pattern = None;
     let bottom = match keys {
         Keys::Letters => {

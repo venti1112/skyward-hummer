@@ -279,6 +279,9 @@ pub enum Action {
     ModuleScript,
     /// Stop installing the module from the zip.
     StopModuleInstall,
+    /// Keep the screen lock typed now for the starts to come, or stop
+    /// keeping one.
+    Remember,
     /// A swipe-to-confirm track; dragging the knob to the far end confirms.
     Confirm(Confirm),
     /// The pattern grid on the unlock page.
@@ -513,7 +516,7 @@ pub enum Effect {
     /// Open the own files of `user` with what they entered at their screen
     /// lock, telling what still waits with [`App::data_waiting`] or why it
     /// did not open with [`App::unlock_failed`].
-    Unlock { user: u32, code: String },
+    Unlock { user: u32, code: String, keep: bool },
     /// Hand the USB port back from fastboot to adb, bring up what the
     /// recovery runs from the slot's partitions, then show its pages with
     /// [`App::enter_recovery`].
@@ -644,6 +647,9 @@ pub enum Effect {
     InstallModule { place: Place, path: String, script: bool },
     /// Stop installing the module under way, leaving nothing of it behind.
     StopModuleInstall,
+    /// Take the screen lock that was kept away: it opened nothing, and the
+    /// page asks for it again.
+    ForgetSecret,
 }
 
 enum Drag {

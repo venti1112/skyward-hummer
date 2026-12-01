@@ -203,28 +203,30 @@ mod tests {
     }
 
     #[test]
-    fn the_modules_wait_for_the_owners_own_files_and_a_half_open_partition_is_no_door() {
+    fn the_modules_ask_for_the_partition_first_and_open_once_it_has() {
         let (f, i) = (fonts(), info());
-        // Closed, the row opens the decrypt page, and says nothing about it
-        // on the page itself.
+        // Closed, the row opens the page that opens the partition, which
+        // leads on to the modules once it has.
         let mut app = App::new(Screen::Home, W, H, PPD);
-        let frame = app.frame(&f, &i);
-        assert!(frame.hits.iter().any(|h| h.action == Action::Open(Screen::Decrypt)), "the row leads to the partition first");
-        assert!(!frame.hits.iter().any(|h| h.action == Action::Open(Screen::Modules)), "and never into the modules");
-        // Backing out of the decrypt page leaves the partition open as far
-        // as it opens alone: the owner's own files are still closed, and
-        // the row still leads to the decrypt page. It is no door in.
+        assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Modules)), vec![Effect::OpenData]);
+        assert_eq!(app.screen(), Screen::Decrypt);
+        assert_eq!(app.state.decrypt_after, Some(Screen::Modules));
+        // Back out of it and the page it was to open is not waited on.
+        app.key(Key::Back, 0);
+        assert_eq!(app.screen(), Screen::Home);
+        assert_eq!(app.state.decrypt_after, None);
+        // Half an open partition is no door in either: the owner's own files
+        // are closed, so the row asks for them.
         let mut app = App::new(Screen::Home, W, H, PPD);
         app.data_waiting(Some((0, Keys::Digits)));
         app.refresh();
-        let frame = app.frame(&f, &i);
-        assert!(frame.hits.iter().any(|h| h.action == Action::Open(Screen::Decrypt)), "no going in on half an open partition");
         assert!(!app.state.modules_reachable());
-        // Every user's files open, and the modules are read.
+        assert!(tap(&mut app, &f, &i, Action::Open(Screen::Modules)).is_empty(), "the page opens nothing by itself");
+        assert_eq!(app.screen(), Screen::Decrypt);
+        // Unlocked, the page asked for is the one shown, and it reads.
         app.data_waiting(None);
-        app.refresh();
-        assert!(app.state.modules_reachable());
-        assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Modules)), vec![Effect::ReadModules]);
+        assert_eq!(app.screen(), Screen::Modules);
+        assert_eq!(app.arrive(), vec![Effect::ReadModules]);
     }
 
     #[test]

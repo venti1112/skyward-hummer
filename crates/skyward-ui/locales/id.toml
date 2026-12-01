@@ -678,6 +678,10 @@ enter_lock_of = "Masukkan kunci layar pengguna {user}"
 checking = "Memeriksa"
 to_see_files = "Dekripsi untuk melihat file ponsel"
 
+remember = "Ingat kata sandi"
+remember_note = "Membuka partisi saat menyala; yang salah dihapus"
+lock_forgotten = "Kata sandi tersimpan salah dan dihapus"
+
 [install]
 current_system = "Sistem saat ini"
 security_patch = "Patch keamanan"

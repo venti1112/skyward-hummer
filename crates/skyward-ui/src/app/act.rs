@@ -13,6 +13,19 @@ impl App {
                 if matches!(s, Screen::Choose(_)) {
                     self.state.choosing = Wanted::Package;
                 }
+                // The modules are read from the data partition, so while it
+                // is closed the page that opens it stands in, and the
+                // modules open once it has.
+                if s == Screen::Modules && !self.state.modules_reachable() {
+                    self.state.decrypt_after = Some(Screen::Modules);
+                    self.open(Screen::Decrypt);
+                    return self.arrive_at(Screen::Decrypt);
+                }
+                // Opened by its own row, the partition's page opens the
+                // partition and nothing else.
+                if s == Screen::Decrypt {
+                    self.state.decrypt_after = None;
+                }
                 if s == Screen::Search && self.screen() == Screen::Home {
                     // The bar moves up from where it stands unfolded: a
                     // page easing there for the keys gets there at once.
@@ -28,6 +41,9 @@ impl App {
             }
             Action::OpenData => return self.open_data(),
             Action::Skip => {
+                if self.screen() == Screen::Decrypt {
+                    self.state.decrypt_after = None;
+                }
                 self.leave(true);
                 if self.stack.len() > 1 {
                     self.stack.pop();
@@ -120,6 +136,17 @@ impl App {
                 let place = Place::Storage;
                 self.open(Screen::Choose(place));
                 return self.arrive_at(Screen::Choose(place));
+            }
+            // The screen lock typed now may be kept for the starts to come;
+            // turned off, the one kept is taken away.
+            Action::Remember => {
+                self.state.keep_lock.toggle();
+                let keep = self.state.keep_lock;
+                let kept = self.state.kept_lock;
+                self.refresh();
+                if !keep && kept {
+                    return vec![Effect::ForgetSecret];
+                }
             }
             Action::ModuleScript => {
                 if let Some(job) = self.state.module_job.as_mut().filter(|job| job.stage == ModuleStage::Ready) {
