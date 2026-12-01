@@ -51,6 +51,13 @@ supervisor = "phoenix_recovery"
 # phone shows at /vendor/firmware_mnt and its own recovery leaves unmounted.
 [firmware]
 partition = "modem"
+# The kernel asks the firmware loader for the ADSP's images a few seconds in,
+# before this recovery mounts the modem partition, and asks only once: the
+# processor stays offline. Its PMIC GLINK services are what the phone's
+# charger driver talks to, so without it the charger framework never makes
+# the battery, and no level or temperature is shown. Started again once the
+# firmware is in reach.
+remoteprocs = ["adsp"]
 
 # The persist partition, which the phone mounts at /mnt/vendor/persist. The
 # secure world keeps its own files there, through a listener qseecomd

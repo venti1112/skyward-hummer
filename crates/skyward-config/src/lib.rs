@@ -169,6 +169,13 @@ pub struct Write {
 pub struct FirmwarePartition {
     /// The partition's name, without the slot it is of.
     pub partition: String,
+    /// Processors the kernel starts before this partition is mounted, which
+    /// therefore ask the firmware loader for their images too early and stay
+    /// down when it has nothing to give them: their names as the remoteproc
+    /// devices carry them, such as `adsp`. Each that is not running is
+    /// started again once the partition is in reach.
+    #[serde(default)]
+    pub remoteprocs: Vec<String>,
 }
 
 /// A file a driver asks the firmware loader for, and where it is.
@@ -566,6 +573,12 @@ impl DeviceConfig {
         if let Some(firmware) = &cfg.firmware {
             let name = &firmware.partition;
             ensure!(!name.is_empty() && !name.contains('/'), "[firmware] partition: {name} is not a partition's name");
+            for name in &firmware.remoteprocs {
+                ensure!(
+                    !name.is_empty() && !name.contains(char::is_whitespace) && !name.contains('/'),
+                    "[firmware] remoteprocs: {name:?} is not a processor's name"
+                );
+            }
         }
         for name in &cfg.partitions.mounted {
             ensure!(!name.is_empty() && !name.contains('/'), "[partitions] mounted: {name} is not a partition's name");
@@ -769,7 +782,7 @@ mod tests {
             [Write { path: "/sys/class/touch/touch_dev/enable_touch_raw".into(), value: "0".into() }],
             "its controller reports positions itself"
         );
-        assert_eq!(cfg.firmware, Some(FirmwarePartition { partition: "modem".into() }));
+        assert_eq!(cfg.firmware, Some(FirmwarePartition { partition: "modem".into(), remoteprocs: Vec::new() }));
         assert_eq!(cfg.partitions.mounted, ["persist"], "the secure world keeps its own files there");
         let [post_boot] = &cfg.services[..] else { panic!("one program: those that use the phone's keys are read from the phone's own partitions") };
         assert_eq!(post_boot.path, "/vendor/bin/sh");
@@ -894,6 +907,14 @@ mod tests {
         assert!(DeviceConfig::parse(&format!("{base}partition = \"modem\"\n")).is_ok());
         assert!(DeviceConfig::parse(&format!("{base}partition = \"by-name/modem\"\n")).is_err());
         assert!(DeviceConfig::parse(&format!("{base}partition = \"\"\n")).is_err());
+        let started = DeviceConfig::parse(&format!("{base}partition = \"modem\"\nremoteprocs = [\"adsp\"]\n")).unwrap();
+        assert_eq!(started.firmware.expect("the firmware partition").remoteprocs, ["adsp"]);
+        for bad in ["", "ad sp", "adsp/x"] {
+            assert!(
+                DeviceConfig::parse(&format!("{base}partition = \"modem\"\nremoteprocs = [\"{bad}\"]\n")).is_err(),
+                "{bad:?} is not a processor's name"
+            );
+        }
     }
 
     #[test]
@@ -1021,6 +1042,7 @@ mod tests {
         assert_eq!((cfg.owners[0].user.as_str(), cfg.owners[0].group.as_str(), cfg.owners[0].mode), ("nfc", "nfc", 0o660));
         assert!(cfg.modules.sources.iter().any(|s| s == "system_dlkm"), "rfkill is one of the kernel's own modules");
         assert_eq!(cfg.recovery.supervisor.as_deref(), Some("phoenix_recovery"));
+        assert_eq!(cfg.firmware.as_ref().map(|f| f.remoteprocs.as_slice()), Some(&["adsp".to_string()][..]), "the ADSP asks for its firmware before the modem partition is mounted");
         let wlan = cfg.wlan.expect("the Ace 5 Pro's WLAN is described");
         assert_eq!(wlan.modules, ["rfkill", "qca_cld3_peach_v2"]);
         assert_eq!(wlan.probe, "http://connectivitycheck.gstatic.cn/generate_204", "as the stock system asks it");
