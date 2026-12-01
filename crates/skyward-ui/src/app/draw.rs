@@ -681,6 +681,7 @@ mod tests {
             Screen::Advanced,
             Screen::Files,
             Screen::Terminal,
+            Screen::Modules,
             Screen::Language,
             Screen::TimeZone,
             Screen::TimeZones(Region::Asia),

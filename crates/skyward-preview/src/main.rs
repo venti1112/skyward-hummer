@@ -8,11 +8,12 @@ use skyward_net::reach::Reach;
 use skyward_net::release::{Release, Unanswered};
 use skyward_net::supplicant::Security;
 use skyward_net::wlan::{Bands, Joined, Link, Network, Power, Stage as Joining, Traffic, Wlan};
+use skyward_root::{Installed, Module, Solution, Store};
 use skyward_systems::{Named, Other, Overview, Who};
 use skyward_ui::app::{
     Action, Adding, App, Asked, BackupAt, BackupEnd, BackupEntry, BackupJob, BackupRefusal, Choice, Clip, Damage, Data, DownloadEnd,
     DownloadJob, EraseStop, Field, FileKind, FileOp, FileRow, FileTask, FsAction, FsRow, Have, Held, Install, ItemEnd, JobEnd, Key, Keys,
-    MountFailure, MountRow, Part, PartKind, PartStop, Pick, Place, Region, Screen, SkywardEnd, SkywardJob, SkywardStage, Source, State,
+    ModuleJob, ModuleStage, MountFailure, MountRow, Part, PartKind, PartStop, Pick, Place, Region, Screen, SkywardEnd, SkywardJob, SkywardStage, Source, State,
     SystemChoice, SystemsWork, TermEnd, Touch, UsbDrive, UsbLink, SCREEN_OFF, listed,
 };
 use skyward_ui::canvas::Drawn;
@@ -91,6 +92,27 @@ Done: 38.204116 secs\n";
 
 /// The 13 Ultra's partitions as the filesystem page lists them, its data
 /// partition open or closed.
+/// The root solution the phone's system runs, and three of the modules it
+/// serves: one served, one left out, and one to be taken away.
+fn phone_modules() -> Store {
+    let module = |id: &str, name: &str, version: Option<&str>, author: &str, size: u64| Module {
+        id: id.into(),
+        name: name.into(),
+        version: version.map(str::to_string),
+        author: Some(author.into()),
+        size,
+        ..Module::default()
+    };
+    let mut busybox = module("busybox", "Busybox for Android", Some("1.36.1"), "osm0sis", 2_411_724);
+    busybox.description = Some("The Swiss army knife of embedded Linux, built for Android and served over the system.".into());
+    let mut zram = module("zram", "Zram", None, "KernelSU", 84_120);
+    zram.disabled = true;
+    let mut hosts = module("systemless-hosts", "Systemless hosts", Some("1.0"), "Magisk", 1_204);
+    hosts.removing = true;
+    let installed = Installed { solution: Solution::Magisk, version: Some("27.0".into()), version_code: Some(27000) };
+    Store { installed: Some(installed), modules: vec![busybox, hosts, zram] }
+}
+
 fn phone_filesystems(open: bool) -> Vec<FsRow> {
     vec![
         FsRow {
@@ -190,6 +212,10 @@ fn main() -> Result<()> {
         app.state.dark = dark;
         app.state.data = data;
         app.state.pattern = pattern.to_vec();
+        // The home page's modules row counts what the phone serves.
+        if screen == Screen::Home {
+            app.set_modules(Ok(phone_modules()));
+        }
         let path = out.join(format!("{name}.png"));
         write_png(&path, &whole_page(&mut app, &fonts, info))?;
         println!("wrote {}", path.display());
@@ -437,7 +463,7 @@ fn main() -> Result<()> {
     let adding = |app: &mut App, name: &str, security: Security, field: Field, choosing: bool| {
         app.state.adding = Some(Adding { name: name.into(), security, field, choosing });
     };
-    let pages: [PageShot; 185] = [
+    let pages: [PageShot; 190] = [
         ("11-install-light-locked", Screen::Install, false, &|app| {
             app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         }),
@@ -1056,6 +1082,34 @@ fn main() -> Result<()> {
             app.erase_started(false, false, vec![Part::AppData, Part::AppCaches]);
             app.erase_ended(Err(EraseStop::Locked(vec![0, 999])), 0);
         }),
+        ("193-module-install-light", Screen::ModuleInstall, false, &|app| {
+            app.state.module_job = Some(ModuleJob {
+                place: Place::Storage,
+                path: "Download/Busybox-for-Android-1.36.1.zip".into(),
+                name: "Busybox-for-Android-1.36.1.zip".into(),
+                script: true,
+                stage: ModuleStage::Ready,
+                output: Vec::new(),
+                stopping: false,
+            })
+        }),
+        ("194-module-install-dark-unpacking", Screen::ModuleInstall, true, &|app| {
+            app.state.module_job = Some(ModuleJob {
+                place: Place::Storage,
+                path: "Download/Busybox-for-Android-1.36.1.zip".into(),
+                name: "Busybox-for-Android-1.36.1.zip".into(),
+                script: true,
+                stage: ModuleStage::Unpacking { done: 412, total: 1_204 },
+                output: vec!["- Installing Busybox 1.36.1".into(), "- Setting permissions".into()],
+                stopping: false,
+            })
+        }),
+        ("190-modules-light", Screen::Modules, false, &|app| app.set_modules(Ok(phone_modules()))),
+        ("191-module-dark", Screen::Module, true, &|app| {
+            app.set_modules(Ok(phone_modules()));
+            app.state.module_chosen = 0;
+        }),
+        ("192-modules-light-no-root", Screen::Modules, false, &|app| app.set_modules(Ok(Store::default()))),
     ];
     for (name, screen, dark, set) in pages {
         let mut app = opened(screen, w, h, ppd);

@@ -515,3 +515,4 @@ mod tests {
         assert_eq!((app.title.level(4008), app.bar.level(4008)), (1.0, 1.0), "its bar is up from the first frame");
     }
 }
+

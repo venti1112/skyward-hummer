@@ -162,6 +162,23 @@ impl App {
                 }
                 self.state.relabel = None;
             }
+            // An install under way leaves nothing of the module behind, so
+            // it is stopped before the page goes; the store is read again
+            // once it has.
+            Screen::ModuleInstall if self.state.module_job.is_some() => {
+                let job = self.state.module_job.as_ref().expect("the page shows one");
+                if job.stage.running() {
+                    let stopping = job.stopping;
+                    if !stopping {
+                        self.state.module_job.as_mut().expect("the page shows one").stopping = true;
+                        fx.push(Effect::StopModuleInstall);
+                        self.refresh();
+                    }
+                    self.say(l.pick(WAIT_OR_STOP), now);
+                    return fx;
+                }
+                self.state.module_job = None;
+            }
             // Work on a partition cannot be stopped halfway. Done, the
             // partition may hold another filesystem, and what is to be done
             // to it is chosen afresh.
@@ -284,8 +301,13 @@ impl App {
     /// how it learns which control a user's screen lock is answered with.
     pub(super) fn arrive_at(&mut self, s: Screen) -> Vec<Effect> {
         match s {
+            // The home page's row counts the modules once the partition
+            // they are on is open; a phone whose partition is still closed
+            // has nothing to count, and is asked for nothing.
+            Screen::Home if self.state.modules_reachable() && self.state.modules.is_none() => vec![Effect::ReadModules],
             Screen::Mount => vec![Effect::ReadMounts],
             Screen::Filesystems => vec![Effect::ReadFilesystems],
+            Screen::Modules => vec![Effect::ReadModules],
             Screen::Slot | Screen::Reboot => vec![Effect::ReadSlots],
             Screen::Systems => vec![Effect::ReadSystems],
             Screen::Restore => vec![self.find_backups()],

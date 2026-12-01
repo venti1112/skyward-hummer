@@ -620,6 +620,8 @@ not_kept = "Kept screenshots couldn't go to the gallery: {why}"
 
 # The swipe-to-confirm controls.
 [confirm]
+disable_modules = "Slide to turn them all off"
+install_module = "Slide to install"
 install = "Slide to install"
 repair = "Slide to repair"
 change = "Slide to change"
@@ -640,6 +642,7 @@ remove = "Slide to remove"
 # What pages are called, both on the rows that open them and in their own
 # titles.
 [page]
+root_modules = "Modules"
 home = "Home"
 wlan = "Wi-Fi"
 decrypt = "Decrypt"
@@ -990,6 +993,7 @@ in_specs = "Settings > About phone > All specs"
 # them in Latin ones. The English words answer in every language, so the
 # names every language borrows, such as adb and ota, are given here alone.
 [search.keys]
+root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "wifi wlan"
 dual_boot = "dualboot multiboot linux"
 install = "install"
@@ -1544,3 +1548,37 @@ none = "Nothing here to install"
 no_usb_drive = "No USB drive"
 connect_usb_drive = "Connect a USB drive through OTG to see its files here."
 usb_drive_format = "Use a USB drive formatted as FAT32 or exFAT. {why}"
+
+# The root solution the installed system runs, and the modules it serves.
+[root_modules]
+reading = "Reading the modules…"
+unreadable = "The modules can't be read"
+no_root = "No root solution"
+no_root_note = "Nothing in the system serves modules: install Magisk, KernelSU or APatch to have them."
+none = "No modules"
+left_out = "Left out"
+to_remove = "To be removed"
+disable_all_note = "For a system a module keeps from starting: every module stays where it is, and is served again once turned on."
+module_info = "Module info"
+name = "Name"
+id = "Id"
+version = "Version"
+author = "Author"
+served = "Enabled"
+served_note = "The system loads the module when it starts."
+removed = "Remove"
+removed_note = "The module is removed when the system next starts: nothing is removed now, and this can be undone."
+
+install = "Install a module"
+choose = "Choose a module"
+what = "The zip is unpacked into the data partition, and the system loads the module when it starts."
+caution = "Not every module installs well in a recovery: use this with care."
+run_script = "Run the module's script"
+run_script_note = "Some modules' scripts don't run well in a recovery: turn this off to skip it."
+unpacking = "Unpacking the module"
+installing = "Installing the module"
+installed = "Module installed"
+failed = "The module couldn't be installed"
+[root_modules.count]
+one = "{n} module"
+other = "{n} modules"

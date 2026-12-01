@@ -62,6 +62,12 @@ merged, super and the logical partitions in it are not flashed.
 
 ![Run a root shell right on the phone](slides/en/out/08-terminal.png)
 
+### Root modules
+
+Once the data partition is decrypted, the modules of the root solution the system runs (Magisk, KernelSU or APatch, with the forks of KernelSU — SukiSU among them — read as KernelSU) are managed here: turned on and off, marked for removal, installed from a zip, or all turned off at once when a module keeps the system from starting.
+
+Installing follows ksud's own steps: the zip is unpacked (`META-INF` left out, and only the script where it says `SKIPUNZIP=1`), the files are given the bits and the SELinux label the installers give them (`u:object_r:system_file:s0`, with `system/bin` and `system/xbin` owned by the shell, and `system/vendor` labelled `vendor_file`), the module's script runs in the busybox the solution carries (`/data/adb/ksu/bin/busybox`, or Magisk's) with `MODPATH`, `ZIPFILE`, `ARCH` and `API`, `KSU` or `MAGISK_VER` in its environment and the `ui_print`, `abort` and `set_perm` functions it expects, and what it asks to replace or remove is marked as that solution marks it — a `.replace` file for Magisk, an overlay's opaque folder for APatch, nothing for KernelSU's mount — before the module goes into `modules/`. A module that fails leaves nothing behind, and the modules of old with an `install.sh` install too.
+
 ### Connecting a computer
 
 ![Move files and flash partitions over USB](slides/en/out/09-computer.png)

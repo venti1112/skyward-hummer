@@ -5,6 +5,7 @@ use crate::haptics::Haptics;
 use crate::relabel;
 use crate::input::{monotonic_ms, Event, Inputs};
 use crate::merge;
+use crate::modules;
 use crate::partwork;
 use crate::pty;
 use crate::readings::{Reading, Readings};
@@ -1107,6 +1108,15 @@ fn job_end(end: filework::End) -> JobEnd {
     }
 }
 
+/// How installing a module ended, as the pages tell it.
+fn module_end(end: modules::End) -> JobEnd {
+    match end {
+        modules::End::Done => JobEnd::Done,
+        modules::End::Stopped => JobEnd::Stopped,
+        modules::End::Failed(why) => JobEnd::Failed(why),
+    }
+}
+
 /// Run the pages. What `request`, read from misc, asks for decides the
 /// first of them; asking for nothing, they start at `start`. `programs`
 /// are the phone's own that the recovery keeps running: the
@@ -1213,6 +1223,8 @@ struct Pages<'a> {
     worker: Option<filework::Worker>,
     /// Giving the data partition's files their SELinux labels under way.
     relabeler: Option<filework::Worker>,
+    /// Installing a module from a zip, until it has ended.
+    module_installer: Option<modules::Worker>,
     /// Backing up or restoring under way.
     backuper: Option<backup::Worker>,
     /// An update's merge followed: one the recovery found under way, which
@@ -1440,6 +1452,7 @@ impl<'a> Pages<'a> {
             part_worker: None,
             worker: None,
             relabeler: None,
+            module_installer: None,
             backuper: None,
             merger: None,
             systems_worker,
@@ -1629,6 +1642,7 @@ impl<'a> Pages<'a> {
         self.files_told(now)?;
         self.relabel_told(now);
         self.parts_told(now)?;
+        self.modules_told(now)?;
         self.backup_told(now);
         self.merge_told(now)?;
         self.systems_told(now)?;
@@ -1835,6 +1849,9 @@ impl<'a> Pages<'a> {
         if let Some(s) = &self.systems_worker {
             fds.push(s.fd());
         }
+        if let Some(m) = &self.module_installer {
+            fds.push(m.fd());
+        }
         fds.push(self.readings.fd());
         wait(&fds, timeout)
     }
@@ -1854,6 +1871,7 @@ impl<'a> Pages<'a> {
             || self.merger.is_some()
             || self.decryptor.is_some()
             || self.part_worker.is_some()
+            || self.module_installer.is_some()
             || self.checker.is_some()
             || self.downloader.is_some()
             || self.skyward_checker.is_some()
@@ -2056,6 +2074,28 @@ impl Pages<'_> {
             self.worker = None;
             let folder = self.app.state.files.path.clone();
             list(&mut self.app, folder)?;
+        }
+        Ok(())
+    }
+
+    /// What installing a module told: the files unpacked, what its script
+    /// said, and how it ended. Ended, the store is read again, so that the
+    /// module it put there is served on the page, or the ones there before
+    /// stand as they were.
+    fn modules_told(&mut self, now: u64) -> Result<()> {
+        let told = self.module_installer.as_ref().map(modules::Worker::events).unwrap_or_default();
+        let mut ended = None;
+        for event in told {
+            match event {
+                modules::Event::Unpacked { done, total } => self.app.module_unpacked(done, total),
+                modules::Event::Line(line) => self.app.module_said(line),
+                modules::Event::Ended(end) => ended = Some(end),
+            }
+        }
+        if let Some(end) = ended {
+            self.module_installer = None;
+            self.app.module_install_ended(module_end(end), now);
+            self.app.set_modules(modules::read());
         }
         Ok(())
     }
@@ -2610,6 +2650,30 @@ impl Pages<'_> {
             // Partitions that cannot be read are the page's to say.
             Effect::ReadFilesystems => self.app.set_filesystems(read_filesystems().map_err(|e| format!("{e:#}"))),
             Effect::Filesystem { name, action } => self.filesystem(&name, action, now)?,
+            // The pages say themselves what cannot be read, and what the
+            // solution made of what it was told.
+            Effect::ReadModules => self.app.set_modules(modules::read()),
+            Effect::SetModuleServed { id, served } => {
+                let done = modules::serve(&id, served);
+                self.modules_written(done, now);
+            }
+            Effect::SetModuleRemoved { id, removed } => {
+                let done = modules::remove(&id, removed);
+                self.modules_written(done, now);
+            }
+            Effect::DisableModules => {
+                let done = modules::disable_all().map(|_| ());
+                self.modules_written(done, now);
+            }
+            // The place lists a path from its own top, and the zip is
+            // opened from where that is: internal storage is the owner's
+            // shared storage, which is only there once its files are open.
+            Effect::InstallModule { place, path, script } => {
+                ensure!(self.module_installer.is_none(), "a module is being installed already");
+                let zip = in_place(place, &path);
+                self.module_installer = Some(modules::Worker::start(modules::Task::Install { path: zip, script })?);
+            }
+            Effect::StopModuleInstall => self.module_installer.as_ref().context("no module is being installed")?.stop(),
             Effect::Backup { parts, place, compress, verify } => self.back_up(parts, place, compress, verify, now)?,
             Effect::Restore { place, name, parts } => self.restore(place, &name, parts, now)?,
             Effect::FindBackups { storage, usb } => find_backups(&mut self.app, storage, usb, now),
@@ -2882,6 +2946,19 @@ impl Pages<'_> {
             },
         }
         Ok(())
+    }
+
+    /// Tell the solution what to do with a module, then read the store
+    /// again: the pages show how it stands, and say what went wrong.
+    fn modules_written(&mut self, done: Result<()>, now: u64) {
+        match done {
+            Ok(()) => self.app.set_modules(modules::read()),
+            Err(e) => {
+                let why = format!("{e:#}");
+                self.app.set_modules(modules::read());
+                self.app.modules_failed(&why, now);
+            }
+        }
     }
 
     /// Repair the filesystem of the partition `name`, or make it afresh.

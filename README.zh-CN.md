@@ -50,6 +50,12 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
 ![手机上就能运行 root shell](slides/zh-CN/out/08-terminal.png)
 
+### root 模块
+
+解密 data 分区后，就能管理已装系统中 root 方案（Magisk、KernelSU 或 APatch；SukiSU 这类衍生版同样按 KernelSU 认）的模块：启用、停用、标记移除，从 zip 安装，或者在模块导致系统开不了机时一键全部停用。
+
+安装按 ksud 的流程走：解压（跳过 `META-INF`，脚本声明 `SKIPUNZIP=1` 时只解出脚本）→ 按安装器的规矩给权限和 SELinux 标签（`u:object_r:system_file:s0`，`system/bin`、`system/xbin` 归 shell 组，`system/vendor` 用 `vendor_file`）→ 用方案自带的 busybox（`/data/adb/ksu/bin/busybox`，或 Magisk 的）运行模块的脚本，环境里有 `MODPATH`、`ZIPFILE`、`ARCH`/`API`、`KSU`/`MAGISK_VER` 等，函数层是 `ui_print`、`abort`、`set_perm`、`set_perm_recursive` 那一套 → 按方案处理 `REPLACE`（Magisk 放 `.replace` 文件，APatch 设 overlay 的 opaque 目录属性，KernelSU 系不标记）、`REMOVE`（都用设备节点）、vendor 等分区（KernelSU 系含 `odm`，APatch 只到 `product`）→ 并入 `modules/`。装不好的模块不会留下半成品，也照样能跑老的 `install.sh` 模块。
+
 ### 连接电脑
 
 ![用数据线连接电脑，传文件和刷写分区](slides/zh-CN/out/09-computer.png)

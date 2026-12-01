@@ -164,6 +164,17 @@ pub struct State {
     pub fs_action: FsAction,
     /// Work on whole partitions under way, or how it last ended.
     pub part_work: Option<PartWork>,
+    /// The root solution the installed system runs and the modules it
+    /// serves, as the runtime last read them, or why it could not; none
+    /// until it has.
+    pub modules: Option<Result<Store, String>>,
+    /// Which of them the page of one shows.
+    pub module_chosen: usize,
+    /// What a place is opened to choose, for the install page's package or
+    /// for the modules page's zip.
+    pub choosing: Wanted,
+    /// Installing a module from a zip under way, or how that last ended.
+    pub module_job: Option<ModuleJob>,
     /// Where an update the system installed stands, as the runtime last
     /// read it.
     pub update: Standing,
@@ -267,6 +278,10 @@ impl Default for State {
             fs_chosen: 0,
             fs_action: FsAction::Repair,
             part_work: None,
+            modules: None,
+            module_chosen: 0,
+            choosing: Wanted::Package,
+            module_job: None,
             update: Standing::None,
             wlan: None,
             joining: None,
