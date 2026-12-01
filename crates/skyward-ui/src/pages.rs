@@ -464,8 +464,9 @@ pub fn mount(cx: &Ctx) -> Frame {
     Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::MOUNT), top)
 }
 
-/// Who made the recovery, as the About page names them under its version.
-const AUTHOR: &str = "© 2026 Kirk Lin";
+/// Who made the recovery, and who brought it to this phone, as the About
+/// page names them under its version.
+const AUTHOR: &str = "© 2026 Kirk Lin · ported by venti1112";
 
 /// About this device, modelled on the stock「我的设备」: the wordmark, the
 /// version and its author over a moving colour field, and the summary,

@@ -286,7 +286,12 @@ pub fn installed_props(slot: Slot) -> Result<HashMap<String, String>> {
         let files: &[&str] = match base(m).as_str() {
             "system" => &["system/build.prop"],
             "vendor" => &["default.prop", "build.prop"],
-            _ => &["etc/build.prop"],
+            // A partition keeps its properties at its root, where init reads
+            // them, and some keep a copy under etc as well: OPPO's
+            // my_manifest holds the phone's own build id at its root, and
+            // Xiaomi's product holds its version under etc. Where a phone
+            // keeps both, the root's says what init read last.
+            _ => &["etc/build.prop", "build.prop"],
         };
         for f in files {
             let path = m.mount_point.join(f);

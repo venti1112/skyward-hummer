@@ -610,6 +610,12 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
         skyward_sys::kmsg(&format!("for the phone's keys: {}", line.replace("\n  ", ", ")))?;
     }
     keys::start(&steps, &module_folders(cfg)?)?;
+    // A phone whose chip takes its time to load its firmware has the driver
+    // brought up now, on a thread of its own, so that the WLAN page finds
+    // the interface there rather than waiting for it.
+    if let Some(wlan) = cfg.wlan.as_ref().filter(|w| w.warm_at_startup) {
+        wlan::warm(wlan, module_folders(cfg)?);
+    }
     agree_on_the_notes_key(&registering)
 }
 

@@ -63,11 +63,13 @@ const NXP_CONTROLLER: Driver = Driver { module: "nxp-nci", node: "/dev/nq-nci" }
 /// The makes of weaver, each by what the name of its program ends in, the
 /// longer endings first, with the driver its secure element takes where a
 /// recovery has to load one: Thales' and NXP's go through Android's secure
-/// element service, and Goodix's, whose program is named after no maker,
-/// through Goodix's own.
-const WEAVERS: [(&str, Through, Option<Driver>); 3] = [
+/// element service, as OPPO's build of NXP's does, whose secure element is
+/// Qualcomm's in the secure world and takes no driver of its own, and
+/// Goodix's, whose program is named after no maker, through Goodix's own.
+const WEAVERS: [(&str, Through, Option<Driver>); 4] = [
     (".thales", Through::ElementService, None),
     (".nxp-qti", Through::ElementService, Some(NXP_CONTROLLER)),
+    (".nxp", Through::ElementService, None),
     ("weaver-service", Through::Own("vendor.goodix.hardware.secure_element_aidl.IGdxEse"), None),
 ];
 
