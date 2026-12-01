@@ -87,9 +87,21 @@ pub fn run(job: &Job, cancel: &AtomicBool, line: &mut dyn FnMut(String)) -> Resu
         // A recovery's install is not the system's own.
         .env("BOOTMODE", "false")
         .env("ASH_STANDALONE", "1")
-        .env("PATH", match busybox {
-            Some(busybox) => format!("{}:{SCRIPT_PATH}", Path::new(busybox).parent().unwrap_or(Path::new("/")).display()),
-            None => SCRIPT_PATH.to_string(),
+        // The script searches the path the recovery runs with first, then
+        // the recovery's own programs, then the solution's, as the
+        // installers do: KernelSU sets the path it was run with and puts
+        // its own binaries after it. A shell whose programs are somewhere
+        // else would find none of them with the recovery's path alone.
+        .env("PATH", {
+            let inherited = std::env::var("PATH").unwrap_or_default();
+            let mut path = match inherited.is_empty() {
+                true => SCRIPT_PATH.to_string(),
+                false => format!("{inherited}:{SCRIPT_PATH}"),
+            };
+            if let Some(dir) = busybox.and_then(|busybox| Path::new(busybox).parent()) {
+                path = format!("{path}:{}", dir.display());
+            }
+            path
         });
     if let Some(author) = job.author {
         command.env("MODAUTH", author);
@@ -393,6 +405,22 @@ mod tests {
         let tmp = phone.join("tmp");
         fs::create_dir_all(&tmp).unwrap();
         tmp
+    }
+
+    #[test]
+    fn a_script_searches_the_path_it_was_run_with_beside_the_recoverys_own() {
+        // A module's script asks for the programs the recovery carries and
+        // for those the caller's path carries: a recovery has all of them
+        // in one place, and a shell run where they are elsewhere would find
+        // none of them with the recovery's path alone.
+        let (phone, dir) = module("echo \"$PATH\"\n");
+        let tmp = tmp(phone.path());
+        let mut lines = Vec::new();
+        run(&job(&phone.path().join("zram.zip"), &dir, &tmp), &AtomicBool::new(false), &mut |l| lines.push(l)).unwrap();
+        let path = lines.iter().find(|line| line.contains("/system/bin")).expect("the script said the path it searches");
+        assert!(path.split(':').any(|dir| dir == "/system/bin"), "the recovery's own programs are there: {path}");
+        let inherited = std::env::var("PATH").unwrap_or_default();
+        assert!(inherited.is_empty() || path.starts_with(&inherited), "and so is the path it was run with: {path}");
     }
 
     #[test]
