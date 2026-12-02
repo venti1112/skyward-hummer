@@ -217,6 +217,7 @@ not_mounted = "Not mounted"
 locked = "Locked"
 decrypted = "Decrypted"
 wiped = "Wiped"
+decrypting = "Decrypting"
 # What work on the data partition is told once it has been wiped whole.
 erased = "The data partition was wiped"
 

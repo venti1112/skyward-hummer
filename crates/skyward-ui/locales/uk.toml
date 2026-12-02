@@ -179,6 +179,7 @@ not_mounted = "Не змонтовано"
 locked = "Не розшифровано"
 decrypted = "Розшифровано"
 wiped = "Очищено"
+decrypting = "Розшифрування"
 erased = "Розділ data очищено"
 
 [wipe.part]

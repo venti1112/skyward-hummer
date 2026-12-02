@@ -179,6 +179,7 @@ not_mounted = "Chưa gắn kết"
 locked = "Chưa giải mã"
 decrypted = "Đã giải mã"
 wiped = "Đã xóa"
+decrypting = "Đang giải mã"
 erased = "Phân vùng data đã bị xóa"
 
 [wipe.part]

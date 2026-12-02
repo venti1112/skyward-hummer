@@ -179,6 +179,7 @@ not_mounted = "Niezamontowana"
 locked = "Zaszyfrowana"
 decrypted = "Odszyfrowana"
 wiped = "Wyczyszczona"
+decrypting = "Odszyfrowywanie"
 erased = "Partycja data została wyczyszczona"
 
 [wipe.part]

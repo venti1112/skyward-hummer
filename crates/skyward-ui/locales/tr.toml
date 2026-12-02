@@ -179,6 +179,7 @@ not_mounted = "Bağlı değil"
 locked = "Kilitli"
 decrypted = "Şifresi çözüldü"
 wiped = "Temizlendi"
+decrypting = "Çözülüyor"
 erased = "data bölümü temizlendi"
 
 [wipe.part]

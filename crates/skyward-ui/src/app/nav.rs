@@ -304,11 +304,15 @@ impl App {
     /// how it learns which control a user's screen lock is answered with.
     pub(super) fn arrive_at(&mut self, s: Screen) -> Vec<Effect> {
         match s {
-            // A recovery comes up with the data partition closed, so the
-            // page that opens it stands in front of the home page — once.
-            // What that page goes back to is the home page under it.
+            // A recovery comes up with the data partition closed. A screen
+            // lock kept opens it without a word typed, behind the home page:
+            // the page that opens it stands in front only when there is none
+            // to open it with, or once that one opens nothing.
             Screen::Home if self.state.data == Data::Closed && !self.state.decrypt_prompted => {
                 self.state.decrypt_prompted = true;
+                if self.state.kept_lock {
+                    return self.open_data();
+                }
                 self.open(Screen::Decrypt);
                 self.arrive_at(Screen::Decrypt)
             }

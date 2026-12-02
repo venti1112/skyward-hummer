@@ -179,6 +179,7 @@ not_mounted = "未掛載"
 locked = "未解密"
 decrypted = "已解密"
 wiped = "已清除"
+decrypting = "解密中"
 erased = "data 分割區已清除"
 
 [wipe.part]

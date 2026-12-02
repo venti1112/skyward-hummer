@@ -179,6 +179,7 @@ not_mounted = "Non montée"
 locked = "Verrouillée"
 decrypted = "Déchiffrée"
 wiped = "Effacée"
+decrypting = "Déchiffrement"
 erased = "La partition data a été effacée"
 
 [wipe.part]

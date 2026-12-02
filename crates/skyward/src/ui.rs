@@ -2489,6 +2489,7 @@ impl Pages<'_> {
         {
             self.lock_tried = true;
             self.from_kept = true;
+            self.app.lock_checking();
             let job = decrypt::Job::Unlock { closed: self.closed.clone(), user, credential: code.into_bytes() };
             self.decryptor = Some(Decryptor::start(job)?);
             skyward_sys::kmsg("the screen lock kept opens the user's files")?;
@@ -2700,11 +2701,15 @@ impl Pages<'_> {
             // The decrypt page shows meanwhile that the work is
             // under way, and takes nothing more until it is done.
             Effect::OpenData => {
-                ensure!(self.decryptor.is_none(), "the data partition is being opened already");
-                self.decryptor = Some(Decryptor::start(decrypt::Job::Open)?);
+                if self.decryptor.is_none() {
+                    self.decryptor = Some(Decryptor::start(decrypt::Job::Open)?);
+                }
             }
             Effect::Unlock { user, code, keep } => {
-                ensure!(self.decryptor.is_none(), "the data partition is being opened already");
+                if self.decryptor.is_some() {
+                    skyward_sys::kmsg("a screen lock is being checked already, so what was typed is left for the next try")?;
+                    return Ok(Vec::new());
+                }
                 // What is typed is kept once it has opened every file, so
                 // that a wrong one is never written down.
                 self.keeping = keep.then(|| code.clone());

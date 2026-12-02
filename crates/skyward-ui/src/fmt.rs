@@ -346,7 +346,9 @@ pub fn update_value(l: Lang, s: &Standing) -> &'static str {
 
 pub fn data(l: Lang, d: &Data) -> &'static str {
     l.pick(match d {
-        Data::Closed | Data::Opening | Data::Failed(_) => texts::data::NOT_MOUNTED,
+        Data::Opening => texts::data::DECRYPTING,
+        Data::Locked { checking: true, .. } => texts::data::DECRYPTING,
+        Data::Closed | Data::Failed(_) => texts::data::NOT_MOUNTED,
         Data::Locked { .. } => texts::data::LOCKED,
         Data::Open => texts::data::DECRYPTED,
         Data::Erased => texts::data::WIPED,
@@ -1178,6 +1180,15 @@ mod tests {
     // and the strings its stock About pages print for them.
     // Xiaomi 17 Ultra (nezha, 16 GB + 1 TB): MemTotal from its boot log and
     // the userdata size from `fastboot getvar all`.
+    #[test]
+    fn the_partition_says_it_is_being_opened_while_it_is() {
+        use crate::app::{Data, Keys};
+        assert_eq!(data(HANS, &Data::Opening), "解密中");
+        assert_eq!(data(HANS, &Data::Locked { user: 0, keys: Keys::Digits, checking: true }), "解密中");
+        assert_eq!(data(HANS, &Data::Locked { user: 0, keys: Keys::Digits, checking: false }), "未解密");
+        assert_eq!(data(HANS, &Data::Open), "已解密");
+    }
+
     #[test]
     fn ram_rounds_to_module_size() {
         assert_eq!(ram(15_556_972), "16.0 GB");

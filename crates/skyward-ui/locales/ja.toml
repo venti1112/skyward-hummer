@@ -179,6 +179,7 @@ not_mounted = "未マウント"
 locked = "未復号"
 decrypted = "復号済み"
 wiped = "消去済み"
+decrypting = "復号中"
 erased = "data パーティションは消去されました"
 
 [wipe.part]

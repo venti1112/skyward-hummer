@@ -179,6 +179,7 @@ not_mounted = "Tidak di-mount"
 locked = "Terkunci"
 decrypted = "Terdekripsi"
 wiped = "Dihapus"
+decrypting = "Mendekripsi"
 erased = "Partisi data sudah dihapus"
 
 [wipe.part]
