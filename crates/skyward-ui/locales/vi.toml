@@ -408,6 +408,9 @@ security_title = "Bảo mật"
 password = "Mật khẩu"
 enter_password = "Nhập mật khẩu"
 show_password = "Hiện mật khẩu"
+
+remember = "Nhớ mật khẩu"
+remember_note = "Tự động kết nối lại mạng này khi khởi động."
 connect = "Kết nối"
 details = "Chi tiết mạng"
 bands = "Băng tần"
@@ -634,6 +637,10 @@ security = "Bảo mật"
 forget_lock = "Xoá mật khẩu đã lưu"
 forget_lock_note = "Lần khởi động tới sẽ hỏi lại mật khẩu."
 lock_deleted = "Đã xoá mật khẩu đã lưu"
+
+forget_wifi = "Xoá các mạng Wi-Fi đã lưu"
+forget_wifi_note = "Recovery không còn tự kết nối các mạng này."
+wifi_deleted = "Đã xoá các mạng Wi-Fi đã lưu"
 
 [reboot]
 to = "Khởi động lại vào"

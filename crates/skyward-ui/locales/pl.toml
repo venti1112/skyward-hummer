@@ -414,6 +414,9 @@ security_title = "Zabezpieczenia"
 password = "Hasło"
 enter_password = "Wpisz hasło"
 show_password = "Pokaż hasło"
+
+remember = "Zapamiętaj hasło"
+remember_note = "Łączy się ponownie z tą siecią przy starcie."
 connect = "Połącz"
 details = "Szczegóły sieci"
 bands = "Pasma"
@@ -644,6 +647,10 @@ security = "Bezpieczeństwo"
 forget_lock = "Usuń zapisane hasło"
 forget_lock_note = "Przy następnym starcie hasło zostanie zapytane ponownie."
 lock_deleted = "Zapisane hasło zostało usunięte"
+
+forget_wifi = "Usuń zapisane sieci Wi-Fi"
+forget_wifi_note = "Recovery nie łączy się z nimi już sam."
+wifi_deleted = "Zapisane sieci Wi-Fi zostały usunięte"
 
 [reboot]
 to = "Restart do"

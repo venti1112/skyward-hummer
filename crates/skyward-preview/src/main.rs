@@ -219,6 +219,7 @@ fn main() -> Result<()> {
         }
         if screen == Screen::Settings {
             app.set_kept(true);
+            app.set_wifi_saved(2);
         }
         let path = out.join(format!("{name}.png"));
         write_png(&path, &whole_page(&mut app, &fonts, info))?;

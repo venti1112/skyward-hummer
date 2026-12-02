@@ -33,6 +33,7 @@ use skyward_net::download::{self, Failure};
 use skyward_net::http::Servers;
 use skyward_net::release::{Installed, Release, Unanswered};
 use skyward_net::wlan::{Power as WlanPower, Stage as Joining, Wlan};
+use crate::wifi;
 use skyward_sys::sleep::{Sleeper, Slept};
 use skyward_sys::uevent;
 use skyward_systems::Who;
@@ -1227,6 +1228,9 @@ struct Pages<'a> {
     /// Whether the screen lock being tried is the one kept, which is taken
     /// away if it opens nothing.
     from_kept: bool,
+    /// The network whose password was typed to be kept, which is kept once
+    /// it has joined.
+    remember_wifi: Option<wifi::Saved>,
     /// Work on whole partitions under way.
     part_worker: Option<partwork::Worker>,
     /// Copying, moving or deleting under way.
@@ -1434,6 +1438,7 @@ impl<'a> Pages<'a> {
             lock_tried: false,
             keeping: None,
             from_kept: false,
+            remember_wifi: None,
             info,
             unread,
             fonts,
@@ -1607,7 +1612,15 @@ impl<'a> Pages<'a> {
                 let _ = skyward_sys::kmsg(&format!("the vendor interface's libraries are not open: {e:#}"));
                 None
             });
-            self.wlan = Some(wlan::Worker::start(w.clone(), modules, libraries, self.servers.clone())?);
+            // A network the user asked to remember joins itself as the WLAN
+            // comes up, so the WLAN is turned on for it: the page needs
+            // nothing told.
+            let saved = wifi::read();
+            self.app.set_wifi_saved(saved.len());
+            self.wlan = Some(wlan::Worker::start(w.clone(), modules, libraries, self.servers.clone(), saved.clone())?);
+            if !saved.is_empty() {
+                self.wlan.as_ref().expect("just started").send(wlan::Command::On);
+            }
         }
         self.scanned_at = Instant::now();
         self.app.state.update_server = cfg.update.is_some();
@@ -2282,9 +2295,33 @@ impl Pages<'_> {
 
     /// What the WLAN told; its page scans again now and then while it
     /// shows, as the stock settings do.
+    /// The password typed to be kept is kept once the network it was typed
+    /// for is joined: a wrong one, or one for another network, is kept for
+    /// none.
+    fn keep_wifi(&mut self, w: &Wlan) {
+        let Some(asked) = self.remember_wifi.clone() else { return };
+        let Some(joined) = w.joined.as_ref().filter(|j| j.ssid == asked.ssid) else { return };
+        if !matches!(joined.stage, Joining::Connected(_)) {
+            return;
+        }
+        self.remember_wifi = None;
+        match wifi::save(&asked) {
+            Ok(saved) => {
+                let _ = skyward_sys::kmsg(&format!("the password of {} is kept for the starts to come", asked.name));
+                self.app.set_wifi_saved(saved.len());
+            }
+            Err(e) => {
+                let why = format!("{e:#}");
+                let _ = skyward_sys::kmsg(&format!("the password of {} was not kept: {why}", asked.name));
+                self.app.report(&why, monotonic_ms());
+            }
+        }
+    }
+
     fn wlan_told(&mut self) -> Result<()> {
         if let Some((told, traffic)) = self.wlan.as_ref().map(wlan::Worker::told) {
             if let Some(w) = told {
+                self.keep_wifi(&w);
                 self.app.set_wlan(w);
             }
             if let Some(t) = traffic {
@@ -2720,6 +2757,19 @@ impl Pages<'_> {
             // Taking the screen lock kept away fails to no worse than a
             // page that says so: the settings row stays, and the phone is
             // as it was.
+            Effect::ForgetWifi => {
+                self.remember_wifi = None;
+                match wifi::forget() {
+                    Ok(()) => {
+                        skyward_sys::kmsg("the networks remembered are taken away")?;
+                        self.app.wifi_forgotten(now);
+                    }
+                    Err(e) => {
+                        skyward_sys::kmsg(&format!("the networks remembered were not taken away: {e:#}"))?;
+                        self.app.report(&format!("{e:#}"), now);
+                    }
+                }
+            }
             Effect::ForgetSecret => match secret::forget() {
                 Ok(()) => {
                     skyward_sys::kmsg("the screen lock kept is taken away")?;
@@ -2799,10 +2849,16 @@ impl Pages<'_> {
                 self.scanned_at = Instant::now();
                 wlan_worker(&self.wlan)?.send(wlan::Command::Scan);
             }
-            Effect::JoinWlan { ssid, name, security, password } => {
+            Effect::JoinWlan { ssid, name, security, password, remember } => {
+                // What is typed is kept for the starts to come, once it has
+                // joined the network.
+                self.remember_wifi = remember.then(|| wifi::Saved { ssid: ssid.clone(), name: name.clone(), security, password: password.0.clone() });
                 wlan_worker(&self.wlan)?.send(wlan::Command::Join { ssid, name, security, password: password.0 })
             }
-            Effect::LeaveWlan => wlan_worker(&self.wlan)?.send(wlan::Command::Leave),
+            Effect::LeaveWlan => {
+                self.remember_wifi = None;
+                wlan_worker(&self.wlan)?.send(wlan::Command::Leave)
+            }
             Effect::CheckUpdate => self.check_update()?,
             Effect::Download(release) => self.download(release, now)?,
             Effect::StopDownload => self.downloader.as_ref().context("there is no download to stop")?.stop(),

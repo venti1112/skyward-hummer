@@ -185,6 +185,10 @@ pub struct State {
     /// come, and whether one is kept already.
     pub keep_lock: bool,
     pub kept_lock: bool,
+    /// Whether a Wi-Fi password typed now is kept for the starts to come,
+    /// and how many networks are kept already.
+    pub remember_wifi: bool,
+    pub wifi_saved: usize,
     /// Where an update the system installed stands, as the runtime last
     /// read it.
     pub update: Standing,
@@ -296,6 +300,8 @@ impl Default for State {
             decrypt_prompted: false,
             keep_lock: false,
             kept_lock: false,
+            remember_wifi: false,
+            wifi_saved: 0,
             update: Standing::None,
             wlan: None,
             joining: None,

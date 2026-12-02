@@ -411,6 +411,9 @@ security_title = "Segurança"
 password = "Senha"
 enter_password = "Digite a senha"
 show_password = "Mostrar senha"
+
+remember = "Lembrar a senha"
+remember_note = "Torna a entrar nesta rede ao iniciar."
 connect = "Conectar"
 details = "Detalhes da rede"
 bands = "Bandas"
@@ -639,6 +642,10 @@ security = "Segurança"
 forget_lock = "Apagar a senha guardada"
 forget_lock_note = "O próximo início pede a senha de novo."
 lock_deleted = "A senha guardada foi apagada"
+
+forget_wifi = "Apagar as redes Wi-Fi guardadas"
+forget_wifi_note = "A recuperação não entra nelas sozinha."
+wifi_deleted = "As redes Wi-Fi guardadas foram apagadas"
 
 [reboot]
 to = "Reiniciar em"

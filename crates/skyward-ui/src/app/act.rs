@@ -89,6 +89,7 @@ impl App {
                     Switch::Signature => &mut self.state.check_signature,
                     Switch::KeepRecovery => &mut self.state.keep_recovery,
                     Switch::ShowPassword => &mut self.state.show_password,
+                    Switch::RememberWifi => &mut self.state.remember_wifi,
                     Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
                 };
                 *on = !*on;
@@ -150,6 +151,7 @@ impl App {
             }
             // The screen lock kept is taken away: the switch on the
             // partition's page goes off with it.
+            Action::ForgetWifi => return vec![Effect::ForgetWifi],
             Action::ForgetKept => {
                 self.state.keep_lock = false;
                 self.refresh();
@@ -508,6 +510,7 @@ impl App {
                             name: network.name,
                             security: network.security,
                             password: Secret::default(),
+                            remember: self.state.remember_wifi,
                         }]
                     }
                 }
@@ -745,8 +748,9 @@ impl App {
                         Some(why) => self.say(why, now),
                         None => {
                             let password = Secret(std::mem::take(&mut self.state.password));
+                            let remember = self.state.remember_wifi;
                             let mut fx = self.back(now);
-                            fx.push(Effect::JoinWlan { ssid: network.ssid, name: network.name, security: network.security, password });
+                            fx.push(Effect::JoinWlan { ssid: network.ssid, name: network.name, security: network.security, password, remember });
                             return fx;
                         }
                     }
@@ -775,8 +779,9 @@ impl App {
                                 true => Secret(std::mem::take(&mut self.state.password)),
                                 false => Secret::default(),
                             };
+                            let remember = self.state.remember_wifi;
                             let mut fx = self.back(now);
-                            fx.push(Effect::JoinWlan { ssid: name.clone().into_bytes(), name, security, password });
+                            fx.push(Effect::JoinWlan { ssid: name.clone().into_bytes(), name, security, password, remember });
                             return fx;
                         }
                     }

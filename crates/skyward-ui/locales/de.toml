@@ -408,6 +408,9 @@ security_title = "Sicherheit"
 password = "Passwort"
 enter_password = "Passwort eingeben"
 show_password = "Passwort anzeigen"
+
+remember = "Passwort merken"
+remember_note = "Verbindet beim Start wieder mit diesem Netz."
 connect = "Verbinden"
 details = "Netzwerkdetails"
 bands = "Frequenzband"
@@ -634,6 +637,10 @@ security = "Sicherheit"
 forget_lock = "Gemerktes Passwort löschen"
 forget_lock_note = "Beim nächsten Start wird das Passwort wieder gefragt."
 lock_deleted = "Das gemerkte Passwort ist gelöscht"
+
+forget_wifi = "Gespeicherte WLAN-Netze löschen"
+forget_wifi_note = "Die Wiederherstellung verbindet sich nicht mehr von selbst."
+wifi_deleted = "Die gespeicherten WLAN-Netze sind gelöscht"
 
 [reboot]
 to = "Neustart in"

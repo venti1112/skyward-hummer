@@ -408,6 +408,9 @@ security_title = "Güvenlik"
 password = "Şifre"
 enter_password = "Şifreyi girin"
 show_password = "Şifreyi göster"
+
+remember = "Parolayı hatırla"
+remember_note = "Kurtarma başladığında bu ağa yeniden bağlanır."
 connect = "Bağlan"
 details = "Ağ ayrıntıları"
 bands = "Bantlar"
@@ -634,6 +637,10 @@ security = "Güvenlik"
 forget_lock = "Saklanan parolayı sil"
 forget_lock_note = "Sonraki açılışta ekran kilidi yeniden sorulur."
 lock_deleted = "Saklanan parola silindi"
+
+forget_wifi = "Saklanan Wi-Fi ağlarını sil"
+forget_wifi_note = "Kurtarma artık hiçbirine kendiliğinden bağlanmaz."
+wifi_deleted = "Saklanan Wi-Fi ağları silindi"
 
 [reboot]
 to = "Hedef"

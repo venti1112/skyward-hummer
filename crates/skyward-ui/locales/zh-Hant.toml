@@ -405,6 +405,9 @@ security_title = "安全性"
 password = "密碼"
 enter_password = "輸入密碼"
 show_password = "顯示密碼"
+
+remember = "記住密碼"
+remember_note = "下次啟動自動連接這個網路。"
 connect = "連線"
 details = "網路詳細資料"
 bands = "頻段"
@@ -629,6 +632,10 @@ security = "安全"
 forget_lock = "刪除記住的密碼"
 forget_lock_note = "刪除後下次啟動需要重新輸入鎖屏密碼。"
 lock_deleted = "已刪除記住的密碼"
+
+forget_wifi = "刪除儲存的 Wi-Fi 網路"
+forget_wifi_note = "開機不再自動連接這些網路。"
+wifi_deleted = "已刪除儲存的 Wi-Fi 網路"
 
 [reboot]
 to = "重新啟動到"

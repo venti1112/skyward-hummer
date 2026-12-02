@@ -411,6 +411,9 @@ security_title = "Sicurezza"
 password = "Password"
 enter_password = "Inserisci la password"
 show_password = "Mostra password"
+
+remember = "Ricorda la password"
+remember_note = "Si riconnette a questa rete all'avvio."
 connect = "Connetti"
 details = "Dettagli rete"
 bands = "Bande"
@@ -639,6 +642,10 @@ security = "Sicurezza"
 forget_lock = "Elimina la password memorizzata"
 forget_lock_note = "Al prossimo avvio verrà chiesta di nuovo."
 lock_deleted = "La password memorizzata è stata eliminata"
+
+forget_wifi = "Elimina le reti Wi-Fi memorizzate"
+forget_wifi_note = "Il recovery non si connette più da solo."
+wifi_deleted = "Le reti Wi-Fi memorizzate sono state eliminate"
 
 [reboot]
 to = "Riavvia in"

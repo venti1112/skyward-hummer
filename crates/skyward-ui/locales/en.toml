@@ -470,6 +470,9 @@ security_title = "Security"
 password = "Password"
 enter_password = "Enter password"
 show_password = "Show password"
+
+remember = "Remember the password"
+remember_note = "Joins this network again as the recovery starts."
 # The keyboard's key that joins the network.
 connect = "Connect"
 details = "Network details"
@@ -717,6 +720,10 @@ security = "Security"
 forget_lock = "Delete the kept password"
 forget_lock_note = "The next start asks for the screen lock again."
 lock_deleted = "The kept password is gone"
+
+forget_wifi = "Delete the kept Wi-Fi networks"
+forget_wifi_note = "The recovery joins none of them by itself."
+wifi_deleted = "The kept Wi-Fi networks are gone"
 
 # Where the phone can restart to.
 [reboot]

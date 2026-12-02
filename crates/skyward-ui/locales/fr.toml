@@ -411,6 +411,9 @@ security_title = "Sécurité"
 password = "Mot de passe"
 enter_password = "Saisissez le mot de passe"
 show_password = "Afficher le mot de passe"
+
+remember = "Mémoriser le mot de passe"
+remember_note = "Se reconnecte à ce réseau au démarrage."
 connect = "Connexion"
 details = "Détails du réseau"
 bands = "Bandes"
@@ -639,6 +642,10 @@ security = "Sécurité"
 forget_lock = "Supprimer le mot de passe mémorisé"
 forget_lock_note = "Au prochain démarrage, il sera demandé à nouveau."
 lock_deleted = "Le mot de passe mémorisé est supprimé"
+
+forget_wifi = "Supprimer les réseaux Wi-Fi mémorisés"
+forget_wifi_note = "La restauration ne s'y connecte plus d'elle-même."
+wifi_deleted = "Les réseaux Wi-Fi mémorisés sont supprimés"
 
 [reboot]
 to = "Redémarrer vers"

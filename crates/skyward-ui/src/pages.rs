@@ -389,13 +389,22 @@ pub fn settings(cx: &Ctx) -> Frame {
     // phone handed on or a lock about to change: the section is there only
     // while one is kept.
     let mut below = general.bottom;
-    if s.kept_lock {
+    if s.kept_lock || s.wifi_saved > 0 {
         let y = widgets::section(&mut c, t, f, below, l.pick(texts::settings::SECURITY));
-        let forget = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::settings::FORGET_LOCK))
+        let mut rows = vec![Row::new(l.pick(texts::settings::FORGET_LOCK))
             .icon(SLATE, Icon::Lock)
             .subtitle(l.pick(texts::settings::FORGET_LOCK_NOTE))
-            .trail(Trail::None)]);
-        out.extend(hits(&forget.rows, &[Action::ForgetKept]));
+            .trail(Trail::None)];
+        let mut opens = vec![Action::ForgetKept];
+        if s.wifi_saved > 0 {
+            rows.push(Row::new(l.pick(texts::settings::FORGET_WIFI))
+                .icon(BLUE, Icon::Wlan)
+                .subtitle(l.pick(texts::settings::FORGET_WIFI_NOTE))
+                .trail(Trail::None));
+            opens.push(Action::ForgetWifi);
+        }
+        let forget = widgets::list(&mut c, t, f, y, &rows);
+        out.extend(hits(&forget.rows, &opens));
         below = forget.bottom;
     }
     y = widgets::section(&mut c, t, f, below, "USB");
@@ -2789,8 +2798,12 @@ pub fn wlan_password(cx: &Ctx) -> Frame {
     let y = widgets::section_first(&mut c, t, f, top, &network.name);
     let shown = if s.show_password { s.password.clone() } else { "•".repeat(s.password.chars().count()) };
     let (y, caret) = widgets::text_field(&mut c, t, f, y, &shown);
-    let show = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::wlan::SHOW_PASSWORD)).trail(Trail::Switch(s.show_password))]);
-    out.extend(hits(&show.rows, &[Action::Toggle(Switch::ShowPassword)]));
+    let rows = [
+        Row::new(l.pick(texts::wlan::SHOW_PASSWORD)).trail(Trail::Switch(s.show_password)),
+        Row::new(l.pick(texts::wlan::REMEMBER)).subtitle(l.pick(texts::wlan::REMEMBER_NOTE)).trail(Trail::Switch(s.remember_wifi)),
+    ];
+    let shown = widgets::list(&mut c, t, f, y + t.m.card_gap, &rows);
+    out.extend(hits(&shown.rows, &[Action::Toggle(Switch::ShowPassword), Action::Toggle(Switch::RememberWifi)]));
     keyboard_hits(&mut c, t, f, s, l.pick(texts::wlan::CONNECT), &mut out);
     Frame { caret: Some(caret), ..Frame::new(t, c, out, l.pick(texts::wlan::ENTER_PASSWORD), top) }
 }
@@ -2823,8 +2836,12 @@ pub fn wlan_add(cx: &Ctx) -> Frame {
         if a.field == Field::Password {
             caret = typed;
         }
-        let show = widgets::list(&mut c, t, f, below + m.card_gap, &[Row::new(l.pick(texts::wlan::SHOW_PASSWORD)).trail(Trail::Switch(s.show_password))]);
-        out.extend(hits(&show.rows, &[Action::Toggle(Switch::ShowPassword)]));
+        let rows = [
+            Row::new(l.pick(texts::wlan::SHOW_PASSWORD)).trail(Trail::Switch(s.show_password)),
+            Row::new(l.pick(texts::wlan::REMEMBER)).subtitle(l.pick(texts::wlan::REMEMBER_NOTE)).trail(Trail::Switch(s.remember_wifi)),
+        ];
+        let shown = widgets::list(&mut c, t, f, below + m.card_gap, &rows);
+        out.extend(hits(&shown.rows, &[Action::Toggle(Switch::ShowPassword), Action::Toggle(Switch::RememberWifi)]));
     }
     keyboard_hits(&mut c, t, f, s, l.pick(texts::wlan::CONNECT), &mut out);
     if !a.choosing {

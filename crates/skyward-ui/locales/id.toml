@@ -405,6 +405,9 @@ security_title = "Keamanan"
 password = "Sandi"
 enter_password = "Masukkan sandi"
 show_password = "Tampilkan sandi"
+
+remember = "Ingat kata sandi"
+remember_note = "Menyambung kembali ke jaringan ini saat menyala."
 connect = "Hubungkan"
 details = "Detail jaringan"
 bands = "Pita frekuensi"
@@ -629,6 +632,10 @@ security = "Keamanan"
 forget_lock = "Hapus kata sandi tersimpan"
 forget_lock_note = "Saat menyala berikutnya kata sandi diminta lagi."
 lock_deleted = "Kata sandi tersimpan sudah dihapus"
+
+forget_wifi = "Hapus jaringan Wi-Fi tersimpan"
+forget_wifi_note = "Recovery tidak lagi tersambung otomatis."
+wifi_deleted = "Jaringan Wi-Fi tersimpan sudah dihapus"
 
 [reboot]
 to = "Mulai ulang ke"

@@ -405,6 +405,9 @@ security_title = "セキュリティ"
 password = "パスワード"
 enter_password = "パスワードを入力"
 show_password = "パスワードを表示"
+
+remember = "パスワードを記憶"
+remember_note = "起動時にこのネットワークへ再接続します。"
 connect = "接続"
 details = "ネットワークの詳細"
 bands = "周波数帯"
@@ -629,6 +632,10 @@ security = "セキュリティ"
 forget_lock = "記憶したパスワードを削除"
 forget_lock_note = "次回の起動ではパスワードを再度入力します。"
 lock_deleted = "記憶したパスワードを削除しました"
+
+forget_wifi = "保存した Wi-Fi ネットワークを削除"
+forget_wifi_note = "起動時に自動接続しなくなります。"
+wifi_deleted = "保存した Wi-Fi ネットワークを削除しました"
 
 [reboot]
 to = "再起動先"

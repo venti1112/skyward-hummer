@@ -25,6 +25,7 @@ mod merge;
 mod modules;
 #[cfg(target_os = "android")]
 mod secret;
+mod wifi;
 #[cfg(target_os = "android")]
 mod partwork;
 #[cfg(target_os = "android")]

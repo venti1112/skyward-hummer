@@ -411,6 +411,9 @@ security_title = "Seguridad"
 password = "Contraseña"
 enter_password = "Escribe la contraseña"
 show_password = "Mostrar contraseña"
+
+remember = "Recordar la contraseña"
+remember_note = "Vuelve a unirse a esta red al iniciar."
 connect = "Conectar"
 details = "Detalles de la red"
 bands = "Bandas"
@@ -639,6 +642,10 @@ security = "Seguridad"
 forget_lock = "Borrar la contraseña guardada"
 forget_lock_note = "El próximo inicio vuelve a pedir el bloqueo."
 lock_deleted = "La contraseña guardada se ha borrado"
+
+forget_wifi = "Borrar las redes Wi-Fi guardadas"
+forget_wifi_note = "La recuperación ya no se une a ellas sola."
+wifi_deleted = "Las redes Wi-Fi guardadas se han borrado"
 
 [reboot]
 to = "Reiniciar en"

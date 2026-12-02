@@ -31,6 +31,8 @@ pub enum Switch {
     Wlan,
     /// Show the password typed rather than a dot for each character.
     ShowPassword,
+    /// Keep the Wi-Fi password typed for the starts to come.
+    RememberWifi,
     /// Keep the time zone the installed system is set to.
     SystemTimeZone,
 }

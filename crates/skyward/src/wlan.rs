@@ -109,11 +109,17 @@ impl Worker {
     /// driver's modules are found in, `libraries` the bundle of the vendor
     /// interface's libraries, and `servers` where the DNS servers the
     /// network gives are kept for whoever looks names up.
-    pub fn start(cfg: Config, modules: Vec<PathBuf>, libraries: Option<PathBuf>, servers: Servers) -> Result<Worker> {
+    pub fn start(
+        cfg: Config,
+        modules: Vec<PathBuf>,
+        libraries: Option<PathBuf>,
+        servers: Servers,
+        saved: Vec<crate::wifi::Saved>,
+    ) -> Result<Worker> {
         let (inbox, asked) = worker::telling().context("make the WLAN thread's inbox")?;
         let back = inbox.clone();
         let worker = worker::Worker::start("wlan", move |tell| {
-            let mut s = Station { cfg, modules, libraries, servers, state: Wlan::default(), running: None, back, tell };
+            let mut s = Station { cfg, modules, libraries, servers, state: Wlan::default(), running: None, saved, auto: false, back, tell };
             s.run(&asked);
         })?;
         Ok(Worker { inbox, worker })
@@ -207,6 +213,10 @@ struct Station {
     servers: Servers,
     state: Wlan,
     running: Option<Running>,
+    /// The networks the recovery was told to remember, and whether one of
+    /// them is still to join as the WLAN comes up.
+    saved: Vec<crate::wifi::Saved>,
+    auto: bool,
     /// What a thread asking for an address, or looking how far the
     /// network reaches, answers to: the thread's own inbox.
     back: Teller<Inbox>,
@@ -289,6 +299,8 @@ impl Station {
         if self.running.is_some() {
             return;
         }
+        // A network remembered joins itself once the WLAN has come up.
+        self.auto = !self.saved.is_empty();
         self.state.power = Power::Starting;
         self.tell.tell(Report::Wlan(self.state.clone()));
         match self.start() {
@@ -404,7 +416,27 @@ impl Station {
         }
         self.state.networks = wlan::networks(&found);
         r.found = found;
+        self.join_saved();
         Ok(())
+    }
+
+    /// A network remembered and in reach joins itself, once: the one with
+    /// the strongest signal, where more than one is.
+    fn join_saved(&mut self) {
+        if !self.auto || self.state.joined.is_some() {
+            return;
+        }
+        let found = {
+            let Some(r) = &self.running else { return };
+            self.saved
+                .iter()
+                .filter_map(|saved| r.found.iter().find(|b| b.ssid == saved.ssid).map(|b| (b.signal, saved.clone())))
+                .max_by_key(|(signal, _)| *signal)
+                .map(|(_, saved)| saved)
+        };
+        let Some(saved) = found else { return };
+        self.auto = false;
+        self.command(Command::Join { ssid: saved.ssid, name: saved.name, security: saved.security, password: saved.password });
     }
 
     fn joining(&mut self, told: &Told) {

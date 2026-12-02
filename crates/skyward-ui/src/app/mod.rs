@@ -284,6 +284,8 @@ pub enum Action {
     Remember,
     /// Take the screen lock the recovery keeps away, from the settings.
     ForgetKept,
+    /// Take every Wi-Fi network remembered away, from the settings.
+    ForgetWifi,
     /// A swipe-to-confirm track; dragging the knob to the far end confirms.
     Confirm(Confirm),
     /// The pattern grid on the unlock page.
@@ -608,7 +610,7 @@ pub enum Effect {
     /// [`App::set_wlan`].
     Wlan(bool),
     ScanWlan,
-    JoinWlan { ssid: Vec<u8>, name: String, security: Security, password: Secret },
+    JoinWlan { ssid: Vec<u8>, name: String, security: Security, password: Secret, remember: bool },
     LeaveWlan,
     /// Ask the update server for the newest system, telling what it
     /// answered with [`App::update_checked`].
@@ -652,6 +654,9 @@ pub enum Effect {
     /// Take the screen lock that was kept away: it opened nothing, and the
     /// page asks for it again.
     ForgetSecret,
+    /// Take every Wi-Fi network remembered away, which the recovery joins
+    /// none of by itself.
+    ForgetWifi,
 }
 
 enum Drag {
