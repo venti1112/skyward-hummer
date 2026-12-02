@@ -1,10 +1,21 @@
 ![Skyward Recovery](assets/hero.jpg)
 
-# Skyward
+# Skyward for OnePlus Ace 5 Pro
 
 English | [简体中文](README.zh-CN.md)
 
-Skyward is a recovery written in Rust, from scratch.
+[![Latest release](https://img.shields.io/github/v/release/venti1112/skyward-hummer?label=release)](https://github.com/venti1112/skyward-hummer/releases)
+[![License](https://img.shields.io/github/license/venti1112/skyward-hummer)](LICENSE)
+
+[Skyward](https://github.com/kirklin/skyward) is an Android recovery written in
+Rust from scratch. This fork is an unofficial port of it to the **OnePlus
+Ace 5 Pro**, and it builds and publishes images for that phone alone.
+
+> **Scope:** every image released here is packed for the OnePlus Ace 5 Pro
+> (codename `hummer`, model PKR110). Do not flash it on another phone; fastboot
+> does not check the codename. Upstream Skyward supports a different set of
+> devices; use [the upstream repository](https://github.com/kirklin/skyward) for
+> those.
 
 <p align="center">
   <img src="assets/home.png" width="30%" alt="Home">
@@ -12,260 +23,210 @@ Skyward is a recovery written in Rust, from scratch.
   <img src="assets/time-zone.png" width="30%" alt="Time zone">
 </p>
 
+## The phone
+
+| | |
+| --- | --- |
+| Model | OnePlus Ace 5 Pro (PKR110) |
+| Codename | `hummer` |
+| SoC | Snapdragon 8 Elite |
+| Display | 6.78-inch, 1264 × 2780, 560 dpi |
+| Slots | A/B |
+| Stock build | `PKR110_17.0.0.101(CN01)` |
+
+The image is built on the recovery partition from that stock build. OnePlus
+does not publish a full package at an address the packer can read, so the
+partition is kept in [`stock/hummer`](stock/hummer) and every build starts
+from there.
+
 ## Features
 
-### Dual boot
+Skyward upstream already provides a full recovery. This fork keeps those
+features and adds the Ace 5 Pro port and the features below.
 
-![One phone holds two systems](slides/en/out/01-dual-boot.png)
+### From upstream Skyward
 
-![A switch rewrites only two partitions](slides/en/out/02-dual-boot-partitions.png)
+These come from [Skyward](https://github.com/kirklin/skyward) 0.5.1 and are not
+specific to this port:
 
-How a second system is packaged and started is in
-[How dual boot works](#how-dual-boot-works).
+- **Dual boot** a second system beside the installed one, and switch from the
+  home page.
+- **Decrypt /data** with the screen lock.
+- **Install packages** from internal storage, a USB drive or ADB. It takes A/B
+  full OTA packages, flashable zips, partition images, sparse images and second
+  systems. Install scripts get `7za`, `zstd`, `unzip -p`, `avbctl` and
+  `resetprop`.
+- **Connect to Wi-Fi networks**.
+- **Update online**: system updates and Skyward's own releases.
+- **Back up and restore** the system, apps, photos, the baseband and IMEI.
+- **Browse files and open a root terminal** on the phone.
+- **Connect over MTP, ADB and fastbootd**.
+- **Wipe data** with every choice spelling out what it removes.
+- **Replace the stock recovery**: handle the system's recovery requests and,
+  with **Flash Skyward again** on, write Skyward back after a system update or
+  a zip that overwrites the recovery partitions.
+- **Reinstall a system** when super holds none.
+- **Search**, advanced tools (mount partitions, fix SELinux contexts, check
+  filesystems, export logs, read the system update state), and an About page
+  with battery health and charge cycles.
+- **Reboot and switch slots**: reboot to system, recovery, fastboot, bootloader
+  or EDL, and switch the slot that starts next.
+- **15 languages**, light and dark themes.
 
-### Decryption
+### Added by this fork
 
-![Decrypt data with the screen lock](slides/en/out/03-decrypt.png)
+These are the changes this fork adds on top of upstream 0.5.1 (`43ec6da`):
 
-The recovery comes up on the decrypt page and goes back to the page it was opened from once it has. The page offers to remember the password, which is kept in `/metadata/skyward/unlock` beside the settings, readable by root alone: the next start opens the partition with it, and one that does not work is deleted and typed again.
+- **OnePlus Ace 5 Pro support** (`hummer`, PKR110), with the device config and
+  hardware bring-up described below.
+- **Root module management**: after /data is decrypted, turn Magisk, KernelSU
+  and APatch modules on and off, mark them for removal, install one from a zip,
+  or turn them all off when one keeps the system from starting. Module scripts
+  find the programs they call.
+- **Remembered Wi-Fi networks**: optionally keep a network's password in
+  `/metadata/skyward/wifi` and join the strongest remembered network at the next
+  start; the Security section removes them.
+- **Kept screen lock**: the decrypt page opens on start, returns to the page it
+  came from, and can keep the screen lock in `/metadata/skyward/unlock` for the
+  next starts; the Security section removes it.
+- **Factory reset that keeps internal storage**, alongside the upstream wipe
+  choices.
+- **This fork's releases**: the build and release workflow packs the image
+  on the stock recovery in `stock/hummer`, publishes it here, and Skyward's
+  updater looks for this fork's newest release.
 
-### Wi-Fi
+### The Ace 5 Pro port
 
-The password page offers to remember a network's password (off to begin with, and the choice itself is kept once made). It is stored in `/metadata/skyward/wifi`, readable by root alone. The next recovery start turns Wi-Fi on and joins the remembered network with the strongest signal; the Security section of the settings takes all of them away.
+| Part | What this port does |
+| --- | --- |
+| Display | Sets the panel's normal maximum brightness from OPPO's `oplus,dsi-bl-normal-max-level` property, with the 1264 × 2780 panel and its rounded corners described in the device config. |
+| Touch | Loads `oplus_bsp_synaptics_tcm2` for the Synaptics S3910; the vendor's touch daemon is not needed. |
+| Haptics | Loads `qcom-hv-haptics` from `vendor_dlkm` and reads the motor's period (5882 µs) from the device tree until calibration runs. |
+| Wi-Fi | Brings up Qualcomm Peach over PCIe (`qca_cld3_peach_v2` and `rfkill`), loads its firmware from the `modem` partition, and joins the remembered network at startup. |
+| NFC / secure element | Loads `nxp-nci` and gives `/dev/nq-nci` to `nfc:nfc` with mode 0660, so the secure element service can register. |
+| Battery | Starts the ADSP after mounting `modem`; its PMIC GLINK services let OPPO's charger driver register the gauge, so the pages show the battery's level and temperature, in recovery and fastbootd. |
+| Keys and calibration | Mounts `persist`, where the secure world keeps key-service files, the WLAN MAC address and fingerprint calibration. |
+| Thermals | Runs `/vendor/bin/init.kernel.post_boot.sh` to hand the CPU clusters to WALT, allow idle CPUs to power down and set the memory bus. |
+| Stock recovery | Disables OPPO's `phoenix_recovery`, which would restart the phone after half an hour and lose the boot request in `misc`. |
+| System info | Reads OPPO's build ID from the root of its partition, where init reads it, so the About page shows the installed system's version. |
+| Backup and wipe | Backs up OPPO's baseband/EFS partitions (`modemst1`, `modemst2`, `fsg`, `fsc`, `persist`) and leaves the secure-world folders in /data out; wipes OPPO's log folders. |
 
-### Installing
+The full device configuration is in [`devices/hummer.toml`](devices/hummer.toml).
 
-![Four kinds of packages from three places](slides/en/out/04-install.png)
+## Install
 
-Install scripts get `7za` and `zstd`, which ROMs with a super image compressed by
-zstd use to flash it, and an `unzip` whose `-p` streams the image as it reads it.
-They also get `avbctl` and `resetprop`, to turn off verified boot's checks and to
-read and set properties.
+Skyward needs an unlocked bootloader. The release is packed for
+`PKR110_17.0.0.101(CN01)`. Release zips are named
+`skyward-<version>-hummer-<stock>.zip`, where `<stock>` is the OnePlus build
+the image is packed on.
 
-A partition image is told by what it holds. Images of boot, init_boot,
-vendor_boot, recovery, dtbo, vbmeta and of a whole super each go to their own
-partition. One that holds an erofs, ext4 or f2fs filesystem goes to any logical
-partition the running slot has in super, which is first made as large as the
-image, as fastbootd makes it. An image that tells nothing of itself goes to the
-partition its file is named after, as `modem.img` goes to modem, where the phone
-has that partition in both slots or as a logical one in super. An image in the
-sparse format is expanded as it is written. While a system update waits to be
-merged, super and the logical partitions in it are not flashed.
-
-### Online updates
-
-![Update the system and Skyward online](slides/en/out/05-updates.png)
-
-### Backup and restore
-
-![Back up the system, apps, photos and IMEI](slides/en/out/06-backup.png)
-
-### File manager
-
-![Manage the phone's files in Skyward](slides/en/out/07-files.png)
-
-### Terminal
-
-![Run a root shell right on the phone](slides/en/out/08-terminal.png)
-
-### Root modules
-
-Once the data partition is decrypted, the modules of the root solution the system runs (Magisk, KernelSU or APatch, with the forks of KernelSU — SukiSU among them — read as KernelSU) are managed here: turned on and off, marked for removal, installed from a zip, or all turned off at once when a module keeps the system from starting.
-
-Installing follows ksud's own steps: the zip is unpacked (`META-INF` left out, and only the script where it says `SKIPUNZIP=1`), the files are given the bits and the SELinux label the installers give them (`u:object_r:system_file:s0`, with `system/bin` and `system/xbin` owned by the shell, and `system/vendor` labelled `vendor_file`), the module's script runs in the busybox the solution carries (`/data/adb/ksu/bin/busybox`, or Magisk's) with `MODPATH`, `ZIPFILE`, `ARCH` and `API`, `KSU` or `MAGISK_VER` in its environment and the `ui_print`, `abort` and `set_perm` functions it expects, and what it asks to replace or remove is marked as that solution marks it — a `.replace` file for Magisk, an overlay's opaque folder for APatch, nothing for KernelSU's mount — before the module goes into `modules/`. A module that fails leaves nothing behind, and the modules of old with an `install.sh` install too.
-
-### Connecting a computer
-
-![Move files and flash partitions over USB](slides/en/out/09-computer.png)
-
-### Wiping data
-
-![Every choice says what it wipes](slides/en/out/10-wipe.png)
-
-### Replacing the stock recovery
-
-![Skyward does what the system asks](slides/en/out/11-requests.png)
-
-### Search
-
-![Type a few letters to find a feature](slides/en/out/12-search.png)
-
-### Advanced
-
-![When something breaks, fix it here first](slides/en/out/13-tools.png)
-
-### About phone
-
-![Check battery health and charge cycles](slides/en/out/14-specs.png)
-
-### Other features
-
-- Reboot to system, recovery, fastboot, bootloader or EDL, and switch slots
-- Light and dark themes
-- 15 languages: 简体中文, 繁體中文, English, Türkçe, Русский, Українська, Español,
-  Português (Brasil), Bahasa Indonesia, Tiếng Việt, Deutsch, Français, Italiano,
-  Polski and 日本語. Skyward starts in the system's language where it speaks it,
-  and in English otherwise
-
-### Without a system
-
-![Skyward starts even without a system](slides/en/out/15-no-system.png)
-
-## Supported devices
-
-| Device | Codename | Tested system version |
-| --- | --- | --- |
-| Xiaomi 17 Ultra | `nezha` | OS4.0.4.0.XPACNXM (Android 17) |
-| Xiaomi 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM (Android 16) |
-| REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM (Android 17) |
-
-### 🚧 Under construction
-
-These images are built from each phone's stock firmware and have not been tried
-on the phone. They set up the screen, touch, Wi-Fi and vibration. The programs that
-decrypting the data partition takes are read on the phone from the installed
-system's own init scripts and service descriptions; what is read has been checked
-against each model's stock firmware, and how those programs run on these models has
-not been verified.
-
-| Device | Codename | Built on |
-| --- | --- | --- |
-| 🚧 Xiaomi 13 | `fuxi` | OS3.0.309.0.WMCCNXM (Android 16) |
-| 🚧 Xiaomi 13 Pro | `nuwa` | OS3.0.312.0.WMBCNXM (Android 16) |
-| 🚧 Xiaomi 14 | `houji` | OS3.0.307.0.WNCCNXM (Android 16) |
-| 🚧 Xiaomi 14 Pro | `shennong` | OS3.0.309.0.WNBCNXM (Android 16) |
-| 🚧 Xiaomi 14 Ultra | `aurora` | OS3.0.308.0.WNACNXM (Android 16) |
-| 🚧 Xiaomi 15 | `dada` | OS3.0.307.0.WOCCNXM (Android 16) |
-| 🚧 Xiaomi 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM (Android 16) |
-| 🚧 Xiaomi 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM (Android 16) |
-| 🚧 Xiaomi 17 | `pudding` | OS4.0.4.0.XPCCNXM (Android 17) |
-| 🚧 Xiaomi 17 Pro | `pandora` | OS4.0.4.0.XBLCNXM (Android 17) |
-| 🚧 Xiaomi 17 Pro Max | `popsicle` | OS4.0.4.0.XPBCNXM (Android 17) |
-| 🚧 Xiaomi 17 Max | `byron` | OS3.0.310.0.WAFCNXM (Android 16) |
-| 🚧 REDMI K80 | `zorn` | OS3.0.309.0.WOKCNXM (Android 16) |
-| 🚧 REDMI K80 Pro | `miro` | OS3.0.305.0.WOMCNXM (Android 16) |
-| 🚧 REDMI K90 | `annibale` | OS3.0.307.0.WPKCNXM (Android 16) |
-| 🚧 REDMI K90 Pro Max | `myron` | OS4.0.4.0.XPMCNXM (Android 17) |
-| 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM (Android 16) |
-| 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM (Android 17) |
-| 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM (Android 17) |
-
-## Installing Skyward
-
-Skyward needs an unlocked bootloader. Download the zip for your phone from
-[Releases](https://github.com/kirklin/skyward/releases), where each shows as the
-phone's model and codename, such as Xiaomi 17 Ultra (nezha). Check it against
-`SHA256SUMS`, unzip it, and flash the image inside to the recovery partition of
-the slot the phone runs from, with the phone in fastboot mode:
+Download the newest zip and `SHA256SUMS` from
+[Releases](https://github.com/venti1112/skyward-hummer/releases), then check
+the download:
 
 ```sh
-unzip skyward-v0.5.1-nezha-OS4.0.4.0.XPACNXM.zip
-fastboot flash recovery skyward-v0.5.1-nezha-OS4.0.4.0.XPACNXM.img
+sha256sum --check SHA256SUMS
+```
+
+Unzip it and, with the phone in fastbootd mode, flash the image to both
+recovery slots:
+
+```sh
+unzip skyward-*-hummer-*.zip
+fastboot flash recovery_a skyward-*-hummer-*.img
+fastboot flash recovery_b skyward-*-hummer-*.img
 fastboot reboot recovery
 ```
 
-Afterwards Skyward updates itself over Wi-Fi from its newest release, on the
-Skyward update page in Settings; a newer image, unzipped, also installs from its own
-Install page. With **Flash Skyward again** on, a system update or zip that writes
-over the recovery partitions gets Skyward back in them.
+The globs above assume one release zip is in the directory. If you keep
+several, use the exact names from the release page; the image name contains
+parentheses, so quote it in the shell.
 
-adb in Skyward is a root shell that needs no authorization on the phone: anyone
-with the phone and a cable can reach its storage while it is in recovery.
+When /data is encrypted, Skyward opens the decrypt page on first start. The
+password can be remembered; it is kept in `/metadata/skyward/unlock`, readable
+by root alone.
 
-## How dual boot works
+> **ADB is a root shell without authorization.** While the phone is in
+> Skyward, anyone with the phone and a cable can reach its storage. Do not
+> leave it unattended in recovery.
 
-Skyward installs a second system beside the one in the phone's own partitions,
-whether that is HyperOS or a custom ROM, and switches between them from **Dual boot**
-on its home page. The second system's root is a file in the data partition that the
-filesystem may neither move nor delete, read and written through the partition
-itself; the boot images of both systems are kept in another such file. A switch
-writes only the boot and init_boot partitions of the slot that starts next, and
-keeps each step on /metadata first, so a switch cut off by a loss of power is
-finished when Skyward next starts. vendor_boot, dtbo, recovery, vbmeta, the firmware
-and super stay as they are, and the second system starts with the installed
-system's vendor_boot and dtbo.
+## Updating
 
-Before anything else writes the boot partitions, Skyward puts the installed system's
-boot images back: an install, a slot switch, fastboot, a factory reset, and a backup
-or restore of the boot partitions. The second system waits while a system update is
-still to be merged, and backups of the data partition leave it out.
+Skyward checks **this fork's** releases, not upstream's. Connect to
+Wi-Fi, open **Settings → Skyward update**, and install the newest release. An
+unzipped image can also be installed from **Install**.
 
-A second system installs from a zip on the Install page, as any other package does:
+With **Flash Skyward again** on, a system update or a flashable zip that writes
+over the recovery partitions puts Skyward back.
 
-| File | What it holds |
+## Dual boot
+
+Skyward can install a second system beside the ColorOS or custom ROM already
+in the phone's own partitions, and switch between them from **Dual boot** on
+the home page. The second system's root is a file in /data that the filesystem
+may neither move nor delete; both systems' boot images are kept in another
+such file. A switch writes only the boot and init_boot partitions of the slot
+that starts next and records each step in /metadata first, so a switch
+interrupted by a power loss is finished on the next start. vendor_boot, dtbo,
+recovery, vbmeta, firmware and super stay as they are.
+
+A second system is a zip:
+
+| File | Contents |
 | --- | --- |
-| `system.toml` | `id`, `name`, `version` and `filesystem`; `init`, the program the root starts with, `/sbin/init` unless given; `minimum`, the least room the root takes, in bytes |
+| `system.toml` | `id`, `name`, `version` and `filesystem`; optional `init` (default `/sbin/init`) and `minimum` bytes |
 | `boot.img` | The kernel the bootloader starts |
-| `rootfs.img` | The root filesystem's image, of the `filesystem` named |
-| `init_boot.img` | Only for a system with a first ramdisk of its own |
+| `rootfs.img` | The root filesystem image |
+| `init_boot.img` | Only for a system with its own first-stage ramdisk |
 
-A system without an init_boot image of its own starts from one Skyward makes. Its
-program loads the installed system's first-stage kernel modules the way that
-system's first stage loads them, with their soft dependencies and the settings the
-kernel command line gives them, finds the root in the data partition, mounts it and
-starts `init` there. If anything stops it, it brings Skyward up, as a failed start
-of the installed system ends in the recovery: it leaves the reason in misc, unpacks
-the ramdisk of the slot's recovery partition over its own, as the kernel unpacks it
-when the bootloader starts the recovery, and hands over to Skyward's first program,
-so Skyward comes up however the bootloader treats a restart. Skyward shows why, and
-the second system still starts next until the user switches on Dual boot. A start
-that stops moving restarts into the recovery instead, and a phone restarted before
-the hand-over finds the same request in misc at its next start, which brings
-Skyward up before anything else. Where Skyward comes up neither way, the phone stays
-where it stopped, and never starts the same again and again. A system with a first
-ramdisk of its own finds Skyward's program at `/skyward/map`, which lays the root
-out as a block device and prints its node. Each switch to the second system writes
-its init_boot image with the program of the Skyward that switches, so an updated
-Skyward starts it with the new program.
+Without its own init_boot image, the second system starts from one Skyward
+generates: it loads the installed system's first-stage kernel modules, finds
+the root in /data, mounts it and runs `init`. If that fails, it falls back to
+Skyward and leaves the reason in `misc`.
 
-A running system switches by writing `boot-recovery` with
-`--switch_system=installed`, or `--switch_system=` and the second system's `id`, to
-misc, and restarting into recovery. Where the bootloader starts the slot again, as
-the 13 Ultra's can with a USB cable in, Skyward's program finds the request in misc
-at the next start and brings Skyward up before anything else.
+## Build
 
-## Building
-
-Skyward builds with the version of Rust that `rust-toolchain.toml` names, with its
-`aarch64-linux-android` target, the Android NDK r29 and
-[cargo-ndk](https://github.com/bbqsrc/cargo-ndk). The recovery service is built for
-the phone, and the packer for the computer:
+The build uses the Rust toolchain in `rust-toolchain.toml`, its
+`aarch64-linux-android` target, Android NDK r29 and
+[cargo-ndk](https://github.com/bbqsrc/cargo-ndk). Build the recovery service
+for the phone and the packer for the computer:
 
 ```sh
 cargo ndk -t arm64-v8a --platform 30 build --release -p skyward
 cargo build --release -p skyward-pack
 ```
 
-The second system's first program runs before any library is there to load, so it
-is built as a static program:
+The second system's first program runs before any shared library is available,
+so it is built as a static program:
 
 ```sh
-RUSTFLAGS="-C target-feature=+crt-static" cargo ndk -t arm64-v8a --platform 30 build --release -p skyward-system-init --target-dir target/system-init
+RUSTFLAGS="-C target-feature=+crt-static" \
+  cargo ndk -t arm64-v8a --platform 30 build --release \
+  -p skyward-system-init --target-dir target/system-init
 ```
 
-The packer takes the stock recovery partition out of the build's full update
-package on Xiaomi's server, reading only the part of the package the partition is
-in, and checks its SHA-256 against the device file:
+Unpack the stock recovery kept in `stock/hummer`, check it, and pack the
+image:
 
 ```sh
-target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img
-```
+cd stock/hummer
+zstd -d -f recovery.img.zst -o recovery.img
+sha256sum --check recovery.img.sha256
+cd ../..
 
-Then it builds the image on top of it:
-
-```sh
+mkdir -p out
 target/release/skyward-pack recovery \
-  --stock target/stock/nezha/recovery.img \
+  --stock stock/hummer/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
-  --config devices/nezha.toml \
+  --config devices/hummer.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \
   --mono-license resources/fonts/KirkMono-OFL.txt \
-  --out target/skyward-nezha.img
+  --out out/skyward-hummer.img
 ```
 
-Tests and lints run on the computer; what runs only on the phone is linted for it:
+Tests and lints:
 
 ```sh
 cargo test --workspace
@@ -273,37 +234,43 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo ndk -t arm64-v8a --platform 30 clippy --workspace --all-targets -- -D warnings
 ```
 
-The tests whose names start with `on_the_phone` make filesystems, mount them and
-set encryption keys, which only a phone does. With a phone in Skyward attached over
-adb, its data partition open, `cargo ndk` pushes each test program to the phone and
-runs it there, one test at a time:
-
-```sh
-cargo ndk -t arm64-v8a --platform 30 test -p skyward -p skyward-block -p skyward-files -p skyward-install -p skyward-mtp -p skyward-vab on_the_phone -- --test-threads=1
-```
-
-`skyward-preview` draws the pages on the computer, as PNG files, without a phone:
-each page whole, as a long screenshot shows it, in the states it can be in, and the
-screen at moments of touches and motion. `--lang` picks the language by a locale
-such as `en` or `zh-TW`:
+`skyward-preview` renders the pages on the computer, without a phone:
 
 ```sh
 cargo run --release -p skyward-preview -- target/preview --lang en
 ```
 
+### Releases
+
+`.github/workflows/hummer.yml` runs the checks and builds the Ace 5 Pro image
+on every push, then uploads the zip as an artifact. A tag `v*` whose name
+matches the workspace version publishes a release; a manual run with **Publish
+the image built as a release** ticked publishes the current version. Each
+release carries the zip and `SHA256SUMS`, and Skyward's updater looks for the
+newest release here.
+
 ### Translations
 
-Each language's texts are one file in `crates/skyward-ui/locales`, named by its
-locale: `tr.toml`, `pt-BR.toml`. `en.toml` is the reference, with a comment on
-where each text shows. The build reads every file and stops on a text that is
-missing, or that names a value in braces the English text does not.
+Each language is one TOML file in `crates/skyward-ui/locales`, named by its
+locale. `en.toml` is the reference; the build stops on a missing text or a
+different set of placeholders. Draw the pages in a language with
+`skyward-preview --lang <locale>` to check that its texts fit.
 
-To correct a translation, change its text in the language's file. To check how it
-looks, draw the pages in that language with `skyward-preview --lang`. With each
-page, it says which texts did not fit their place: `cut short in` for a text that
-ends in an ellipsis, `set at 80% in` for a label set smaller to fit its key, button
-or slider, `past the edge in` for a text that runs off the screen, and `overlap in`
-for two texts that run into each other.
+## Notes
+
+- This is an unofficial port, not affiliated with OnePlus or the upstream
+  Skyward project.
+- The image is packed for `PKR110_17.0.0.101(CN01)`. A different stock build
+  may need a new port, or at least a new stock recovery partition.
+- Flashing a recovery can brick the phone. Back up
+  anything important first.
+
+## Credits
+
+Skyward is written by Kirk Lin and contributors:
+<https://github.com/kirklin/skyward>. The OnePlus Ace 5 Pro port, device
+configuration and release workflow live in this fork and were made by
+[venti1112](https://github.com/venti1112).
 
 ## License
 

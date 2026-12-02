@@ -1,10 +1,15 @@
 ![Skyward Recovery](assets/hero.jpg)
 
-# Skyward
+# Skyward · 一加 Ace 5 Pro
 
 [English](README.md) | 简体中文
 
-Skyward 是使用 Rust 编写的 recovery，从零开始编写。
+[![最新版本](https://img.shields.io/github/v/release/venti1112/skyward-hummer?label=release)](https://github.com/venti1112/skyward-hummer/releases)
+[![许可证](https://img.shields.io/github/license/venti1112/skyward-hummer)](LICENSE)
+
+[Skyward](https://github.com/kirklin/skyward) 是使用 Rust 从零编写的 Android recovery。本分支是它在**一加 Ace 5 Pro**上的非官方移植，只为一加 Ace 5 Pro 构建和发布镜像。
+
+> **适用范围：** 这里发布的每个镜像都为一加 Ace 5 Pro（代号 `hummer`，型号 PKR110）打包。不要刷到其他手机上；fastboot 不会检查代号。上游 Skyward 支持其他机型，请使用[上游仓库](https://github.com/kirklin/skyward)。
 
 <p align="center">
   <img src="assets/home.png" width="30%" alt="首页">
@@ -12,193 +17,155 @@ Skyward 是使用 Rust 编写的 recovery，从零开始编写。
   <img src="assets/time-zone.png" width="30%" alt="时区">
 </p>
 
+## 机型
+
+| | |
+| --- | --- |
+| 机型 | 一加 Ace 5 Pro（PKR110） |
+| 代号 | `hummer` |
+| 平台 | 骁龙 8 至尊版 |
+| 屏幕 | 6.78 英寸，1264 × 2780，560 dpi |
+| 槽位 | A/B |
+| 原厂版本 | `PKR110_17.0.0.101(CN01)` |
+
+镜像以该版本的原厂 recovery 分区为基础打包。一加没有在打包工具可读取的地址提供完整包，所以这个分区保存在 [`stock/hummer`](stock/hummer)，每次构建都从这里开始。
+
 ## 功能
 
-### 双系统
+上游 Skyward 已经提供了完整的 recovery。本分支保留这些功能，并加上一加 Ace 5 Pro 的移植和本分支自己的功能。
 
-![一台手机可以安装两个系统](slides/zh-CN/out/01-dual-boot.png)
+### 上游 Skyward 的功能
 
-![切换系统只改写两个分区](slides/zh-CN/out/02-dual-boot-partitions.png)
+这些功能来自 [Skyward](https://github.com/kirklin/skyward) 0.5.1，不是本移植特有的：
 
-第二系统的安装包格式和启动过程见下文的[双系统的工作方式](#双系统的工作方式)。
+- **双系统**：在已装系统旁边安装第二系统，在首页切换。
+- **解密 data 分区**：用锁屏密码解密。
+- **安装各种包**：从内部存储、U 盘或 ADB 安装 A/B 完整更新包、刷机包、分区镜像、sparse 镜像和第二系统。安装脚本可以使用 `7za`、`zstd`、`unzip -p`、`avbctl` 和 `resetprop`。
+- **连接 WLAN**：连接 Wi-Fi 网络。
+- **在线更新**：系统更新和 Skyward 自身的更新都可以在线完成。
+- **备份与恢复**：备份系统、应用、照片、基带和 IMEI。
+- **文件管理和 root 终端**：直接在手机上操作。
+- **连接电脑**：支持 MTP、ADB 和 fastbootd。
+- **清除数据**：每一项都写明会清除什么。
+- **替换原厂 recovery**：处理系统发来的 recovery 请求；打开「自动重新刷入 Skyward」后，系统更新或刷机包覆盖 recovery 分区时会自动刷回。
+- **没有系统时重装**：super 中没有系统时也能装回一个系统。
+- **搜索**、高级工具（挂载分区、修复 SELinux 上下文、检查文件系统、导出日志、查看系统更新状态），以及显示电池健康和充电循环的「关于本机」。
+- **重启和切换槽位**：重启到系统、recovery、fastboot、bootloader 或 EDL，切换下次启动的槽位。
+- **15 种语言**、浅色/深色主题。
 
-### 解密
+### 本分支外加的功能
 
-![用锁屏图案或密码解密 data 分区](slides/zh-CN/out/03-decrypt.png)
+这些是本分支在上游 0.5.1（`43ec6da`）之后的提交中增加的功能：
 
-恢复模式一启动就停在解密页，解开后直接回到上一页。密码输入页上可以勾选「记住密码」，密码会保存在 `/metadata/skyward/unlock`（仅 root 可读，和设置同一个位置），下次开机自动解密；哪次不对就自动删掉，回到输入页。
+- **一加 Ace 5 Pro 支持**（`hummer`，PKR110），设备配置和硬件适配见下表。
+- **root 模块管理**：解密 data 后，启用、停用、标记移除 Magisk、KernelSU 和 APatch 的模块，从 zip 安装模块，或在模块导致系统开不了机时全部停用。模块脚本能找到它调用的程序。
+- **记住 WLAN 密码**：可以把网络密码保存在 `/metadata/skyward/wifi`，下次启动连接信号最强的已保存网络；设置里的「安全」分区可以删除这些网络。
+- **保留锁屏密码**：解密页在启动时出现，解密后回到原来的页面，并可以把锁屏密码保存在 `/metadata/skyward/unlock`，下次启动自动解密；「安全」分区可以删除它。
+- **恢复出厂设置时保留内部存储**：在上游的清除选项之外，增加保留照片和文件的恢复出厂设置。
+- **本分支自己的发布流程**：构建和发布工作流以 `stock/hummer` 中的原厂 recovery 为基础打包镜像，在本分支发布，Skyward 的更新器会查找本分支的最新版本。
 
-### Wi-Fi
+### 一加 Ace 5 Pro 的移植
 
-连接网络时可在密码页勾选「记住密码」（默认不勾选，勾过之后会记住这个选择），密码保存在 `/metadata/skyward/wifi`，仅 root 可读。下次进 recovery 会自动打开 Wi-Fi 并连接已保存的信号最强的网络；设置里的「安全」分区可以把保存的网络一次删掉。
+| 部件 | 移植内容 |
+| --- | --- |
+| 屏幕 | 使用 OPPO 的 `oplus,dsi-bl-normal-max-level` 读取面板的正常最高亮度，设备配置中描述了 1264 × 2780 面板和圆角。 |
+| 触摸 | 加载 `oplus_bsp_synaptics_tcm2`，驱动 Synaptics S3910；不需要原厂的触摸守护进程。 |
+| 振动 | 从 `vendor_dlkm` 加载 `qcom-hv-haptics`；校准运行前，从设备树读取马达周期（5882 µs）。 |
+| WLAN | 通过 PCIe 启动 Qualcomm Peach（`qca_cld3_peach_v2` 和 `rfkill`），从 `modem` 分区加载固件，启动时自动连接记住的网络。 |
+| NFC / 安全元件 | 加载 `nxp-nci`，把 `/dev/nq-nci` 以 0660 交给 `nfc:nfc`，让安全元件服务能够注册。 |
+| 电池 | 挂载 `modem` 后启动 ADSP；它的 PMIC GLINK 服务让 OPPO 的充电驱动注册电量计，recovery 和 fastbootd 中都能显示电量和温度。 |
+| 密钥与校准 | 挂载 `persist`，安全世界在这里保存密钥服务所需的文件、WLAN MAC 地址和指纹校准数据。 |
+| 温控 | 运行 `/vendor/bin/init.kernel.post_boot.sh`，把 CPU 集群交给 WALT，允许空闲 CPU 下电，并设置内存总线。 |
+| 原厂 recovery | 禁用 OPPO 的 `phoenix_recovery`，否则它会在半小时后重启手机，并丢掉 `misc` 中的启动请求。 |
+| 系统信息 | 从 OPPO 分区根目录读取 build ID（init 也是从这里读的），让「关于本机」显示已安装系统的版本。 |
+| 备份和清除 | 备份 OPPO 的基带/EFS 分区（`modemst1`、`modemst2`、`fsg`、`fsc`、`persist`），备份 data 时跳过安全世界的目录；清除 OPPO 的日志目录。 |
 
-### 安装
+完整的设备配置在 [`devices/hummer.toml`](devices/hummer.toml)。
 
-![从三个来源安装四种安装包](slides/zh-CN/out/04-install.png)
+## 安装
 
-刷机包的安装脚本可以使用 `7za` 和 `zstd`，支持刷入 super 镜像使用 zstd 压缩的第三方 ROM；`unzip -p` 边解压边输出镜像。安装脚本还可以使用 `avbctl` 关闭验证启动的校验，使用 `resetprop` 读取和设置属性。
+需要先解锁 bootloader。发布包对应原厂版本 `PKR110_17.0.0.101(CN01)`。发布包的文件名是 `skyward-<版本>-hummer-<原厂版本>.zip`，其中 `<原厂版本>` 是镜像所基于的一加系统版本。
 
-分区镜像按内容识别：boot、init_boot、vendor_boot、recovery、dtbo、vbmeta 和整个 super 的镜像各自刷入对应的分区；包含 erofs、ext4 或 f2fs 文件系统的镜像可以刷入当前槽位在 super 中的任何一个逻辑分区，刷入前这个逻辑分区会调整为镜像的大小，和 fastbootd 的做法相同。内容无法识别的镜像按文件名刷入同名的分区，例如 `modem.img` 刷入 modem，这个分区必须在两个槽位各有一份，或者是 super 中的逻辑分区。sparse 格式的镜像在刷入时展开。系统更新尚未合并的时候，暂不刷入 super 和其中的逻辑分区。
-
-### 在线更新
-
-![系统和 Skyward 都能在线更新](slides/zh-CN/out/05-updates.png)
-
-### 备份和恢复
-
-![系统、应用、照片和 IMEI 都可以备份](slides/zh-CN/out/06-backup.png)
-
-### 文件管理
-
-![在 Skyward 中管理手机里的文件](slides/zh-CN/out/07-files.png)
-
-### 终端
-
-![手机上就能运行 root shell](slides/zh-CN/out/08-terminal.png)
-
-### root 模块
-
-解密 data 分区后，就能管理已装系统中 root 方案（Magisk、KernelSU 或 APatch；SukiSU 这类衍生版同样按 KernelSU 认）的模块：启用、停用、标记移除，从 zip 安装，或者在模块导致系统开不了机时一键全部停用。
-
-安装按 ksud 的流程走：解压（跳过 `META-INF`，脚本声明 `SKIPUNZIP=1` 时只解出脚本）→ 按安装器的规矩给权限和 SELinux 标签（`u:object_r:system_file:s0`，`system/bin`、`system/xbin` 归 shell 组，`system/vendor` 用 `vendor_file`）→ 用方案自带的 busybox（`/data/adb/ksu/bin/busybox`，或 Magisk 的）运行模块的脚本，环境里有 `MODPATH`、`ZIPFILE`、`ARCH`/`API`、`KSU`/`MAGISK_VER` 等，函数层是 `ui_print`、`abort`、`set_perm`、`set_perm_recursive` 那一套 → 按方案处理 `REPLACE`（Magisk 放 `.replace` 文件，APatch 设 overlay 的 opaque 目录属性，KernelSU 系不标记）、`REMOVE`（都用设备节点）、vendor 等分区（KernelSU 系含 `odm`，APatch 只到 `product`）→ 并入 `modules/`。装不好的模块不会留下半成品，也照样能跑老的 `install.sh` 模块。
-
-### 连接电脑
-
-![用数据线连接电脑，传文件和刷写分区](slides/zh-CN/out/09-computer.png)
-
-### 清除数据
-
-![每一项都写明会清除哪些内容](slides/zh-CN/out/10-wipe.png)
-
-### 替换原厂 recovery
-
-![系统发来的请求，Skyward 照常处理](slides/zh-CN/out/11-requests.png)
-
-### 搜索
-
-![输入拼音首字母，就能找到功能](slides/zh-CN/out/12-search.png)
-
-### 高级
-
-![系统出了问题，可以先在这里修复](slides/zh-CN/out/13-tools.png)
-
-### 关于本机
-
-![电池剩余容量和充电循环都能查看](slides/zh-CN/out/14-specs.png)
-
-### 其他功能
-
-- 重启到系统、recovery、fastboot、bootloader 和 EDL，切换启动槽位
-- 浅色和深色模式
-- 15 种语言：简体中文、繁體中文、English、Türkçe、Русский、Українська、Español、Português (Brasil)、Bahasa Indonesia、Tiếng Việt、Deutsch、Français、Italiano、Polski 和日本語。系统语言在这些语言之中时，Skyward 启动后使用系统语言，其他情况使用英文
-
-### 没有系统时
-
-![super 中没有系统，也能装回一个系统](slides/zh-CN/out/15-no-system.png)
-
-## 支持的机型
-
-| 机型 | 代号 | 测试的系统版本 |
-| --- | --- | --- |
-| 小米 17 Ultra | `nezha` | OS4.0.4.0.XPACNXM（Android 17） |
-| 小米 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM（Android 16） |
-| REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM（Android 17） |
-
-### 🚧 施工中
-
-这些机型的镜像按照各自的原厂固件构建，还没有在真机上试过。屏幕、触摸、WLAN 和振动已经配置好。解密 data 分区所需的程序由 Skyward 在手机上从已安装系统的 init 脚本和服务描述中读出，每个机型的读取结果都用原厂固件核对过，这些程序在这些机型上的运行情况还没有验证。
-
-| 机型 | 代号 | 构建所用的系统版本 |
-| --- | --- | --- |
-| 🚧 小米 13 | `fuxi` | OS3.0.309.0.WMCCNXM（Android 16） |
-| 🚧 小米 13 Pro | `nuwa` | OS3.0.312.0.WMBCNXM（Android 16） |
-| 🚧 小米 14 | `houji` | OS3.0.307.0.WNCCNXM（Android 16） |
-| 🚧 小米 14 Pro | `shennong` | OS3.0.309.0.WNBCNXM（Android 16） |
-| 🚧 小米 14 Ultra | `aurora` | OS3.0.308.0.WNACNXM（Android 16） |
-| 🚧 小米 15 | `dada` | OS3.0.307.0.WOCCNXM（Android 16） |
-| 🚧 小米 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM（Android 16） |
-| 🚧 小米 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM（Android 16） |
-| 🚧 小米 17 | `pudding` | OS4.0.4.0.XPCCNXM（Android 17） |
-| 🚧 小米 17 Pro | `pandora` | OS4.0.4.0.XBLCNXM（Android 17） |
-| 🚧 小米 17 Pro Max | `popsicle` | OS4.0.4.0.XPBCNXM（Android 17） |
-| 🚧 小米 17 Max | `byron` | OS3.0.310.0.WAFCNXM（Android 16） |
-| 🚧 REDMI K80 | `zorn` | OS3.0.309.0.WOKCNXM（Android 16） |
-| 🚧 REDMI K80 Pro | `miro` | OS3.0.305.0.WOMCNXM（Android 16） |
-| 🚧 REDMI K90 | `annibale` | OS3.0.307.0.WPKCNXM（Android 16） |
-| 🚧 REDMI K90 Pro Max | `myron` | OS4.0.4.0.XPMCNXM（Android 17） |
-| 🚧 REDMI K90 Ultra | `warsaw` | OS3.0.309.0.WHPCNXM（Android 16） |
-| 🚧 REDMI K100 Pro | `athens` | OS4.0.4.0.XPICNXM（Android 17） |
-| 🚧 REDMI K100 Pro Max | `songyuan` | OS4.0.4.0.XGNCNXM（Android 17） |
-
-## 安装 Skyward
-
-Skyward 需要已解锁的 bootloader。从 [Releases](https://github.com/kirklin/skyward/releases) 下载对应机型的 zip，每个文件都标有机型和代号，例如 Xiaomi 17 Ultra (nezha)。使用 `SHA256SUMS` 核对并解压之后，在手机处于 fastboot 模式的时候，把其中的镜像刷入当前运行槽位的 recovery 分区：
+从 [Releases](https://github.com/venti1112/skyward-hummer/releases) 下载最新的 zip 和 `SHA256SUMS`，然后校验下载：
 
 ```sh
-unzip skyward-v0.5.1-nezha-OS4.0.4.0.XPACNXM.zip
-fastboot flash recovery skyward-v0.5.1-nezha-OS4.0.4.0.XPACNXM.img
+sha256sum --check SHA256SUMS
+```
+
+解压，并在手机处于 fastbootd 模式时，把镜像刷入两个 recovery 槽位：
+
+```sh
+unzip skyward-*-hummer-*.zip
+fastboot flash recovery_a skyward-*-hummer-*.img
+fastboot flash recovery_b skyward-*-hummer-*.img
 fastboot reboot recovery
 ```
 
-之后连接 WLAN，就可以在“设置”的“Skyward 更新”页面更新到最新版本，也可以在 Skyward 自己的“安装”页面安装解压出来的新版镜像。打开 **自动重新刷入 Skyward** 之后，系统更新或者刷机包覆盖 recovery 分区的时候，Skyward 会重新刷回这些分区。
+上面的通配符假设目录里只有一个发布包。如果保留了多个版本，请使用发布页上的完整文件名；镜像文件名带括号，在 shell 中需要加引号。
 
-Skyward 中的 adb 是 root shell，手机上无需授权：手机处于 recovery 的时候，任何人拿到手机和数据线都能访问其中的存储。
+data 分区加密时，第一次启动会停在解密页。可以勾选记住密码，密码保存在 `/metadata/skyward/unlock`，仅 root 可读。
 
-## 双系统的工作方式
+> **ADB 是无授权 root shell。** 手机处于 Skyward 时，任何人拿到手机和数据线都能访问存储。请不要在 recovery 中无人看管手机。
 
-Skyward 可以在手机自身分区中的系统旁边安装第二系统，主系统是 HyperOS 或者第三方 ROM 都可以，并在首页的“双系统”中切换。第二系统的根文件系统是 data 分区中的一个文件，文件系统不能移动或删除它，Skyward 直接通过分区读写其中的内容；两个系统的启动镜像保存在另一个这样的文件中。切换系统只改写下次启动槽位的 boot 和 init_boot 分区，每一步都先记录在 /metadata 中，切换过程中断电的话，Skyward 下次启动时会完成这次切换。vendor_boot、dtbo、recovery、vbmeta、固件和 super 都保持不变，第二系统使用主系统的 vendor_boot 和 dtbo 启动。
+## 更新
 
-其他操作写入启动分区之前，Skyward 会先把主系统的启动镜像写回：安装、切换启动槽位、fastboot、恢复出厂设置，以及备份或恢复启动分区。系统更新尚未合并的时候，暂不切换到第二系统；备份 data 分区的时候不包含第二系统。
+Skyward 检查的是**本分支**的 Releases，而不是上游的。连接 WLAN，打开**设置 → Skyward 更新**，安装最新版本。也可以在**安装**页面安装解压后的镜像。
 
-第二系统的安装包是 zip 文件，和其他安装包一样在“安装”页面安装：
+打开**自动重新刷入 Skyward** 后，系统更新或刷机包覆盖 recovery 分区时，Skyward 会把自己刷回去。
+
+## 双系统
+
+Skyward 可以在手机自身分区中已装的 ColorOS 或第三方 ROM 旁边安装第二系统，并在首页的**双系统**中切换。第二系统的根文件系统是 data 分区中的一个文件，文件系统不能移动或删除它；两个系统的启动镜像保存在另一个这样的文件中。切换系统只改写下次启动槽位的 boot 和 init_boot 分区，每一步都先记录在 `/metadata` 中，切换过程中断电的话，下次启动会完成这次切换。vendor_boot、dtbo、recovery、vbmeta、固件和 super 都保持不变。
+
+第二系统是一个 zip：
 
 | 文件 | 内容 |
 | --- | --- |
-| `system.toml` | `id`、`name`、`version` 和 `filesystem`；`init` 是根文件系统中第一个运行的程序，默认为 `/sbin/init`；`minimum` 是根文件系统至少需要的空间，单位为字节 |
+| `system.toml` | `id`、`name`、`version`、`filesystem`，可选的 `init`（默认 `/sbin/init`）和 `minimum`（最少需要的字节数） |
 | `boot.img` | bootloader 启动的内核 |
-| `rootfs.img` | 根文件系统的镜像，格式为 `filesystem` 指定的文件系统 |
+| `rootfs.img` | 根文件系统镜像 |
 | `init_boot.img` | 只有自带第一阶段 ramdisk 的系统需要 |
 
-没有自带 init_boot 镜像的系统，从 Skyward 生成的 init_boot 镜像启动。其中的程序按照主系统第一阶段的方式加载第一阶段的内核模块，包括模块之间的软依赖和内核命令行中给模块的参数，然后在 data 分区中找到根文件系统，挂载之后运行其中的 `init`。启动过程中出现任何错误，这个程序都会进入 Skyward，和主系统启动失败时进入 recovery 一样：它在 misc 中留下原因，把当前槽位 recovery 分区中的 ramdisk 按照 bootloader 启动 recovery 时内核解包的方式解包到自己的 ramdisk 上，然后交给 Skyward 的第一个程序运行，所以无论 bootloader 怎样处理重启，都能进入 Skyward。Skyward 显示原因；用户在“双系统”中切换之前，下次启动的仍是第二系统。启动长时间没有进展时，这个程序改为重启到 recovery；交给第二系统之前手机重启的话，下次启动时它会在 misc 中看到同样的请求，先进入 Skyward。两种方式都无法进入 Skyward 时，手机停留在出错的地方，不会反复启动同一个系统。自带第一阶段 ramdisk 的系统可以运行 Skyward 放在 `/skyward/map` 的程序，它把根文件系统映射为块设备，并输出设备节点的路径。每次切换到第二系统，Skyward 都用自己带的程序写入第二系统的 init_boot 镜像，所以更新 Skyward 以后，第二系统也用新的程序启动。
-
-正在运行的系统也可以请求切换：在 misc 中写入 `boot-recovery` 和 `--switch_system=installed`，或者 `--switch_system=` 加上第二系统的 `id`，然后重启到 recovery。bootloader 仍然启动这个槽位的话（小米 13 Ultra 连着 USB 线时可能这样），Skyward 的程序会在下次启动时在 misc 中看到这个请求，先进入 Skyward。
+没有自带 init_boot 镜像的系统，从 Skyward 生成的镜像启动：它按主系统第一阶段的方式加载内核模块，在 data 分区中找到根文件系统，挂载后运行 `init`。失败时会回到 Skyward，并把原因留在 `misc`。
 
 ## 构建
 
-Skyward 使用 `rust-toolchain.toml` 指定版本的 Rust 和它的 `aarch64-linux-android` 目标、Android NDK r29 和 [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) 构建。recovery 服务针对手机构建，打包工具针对电脑构建：
+构建使用 `rust-toolchain.toml` 指定的 Rust 工具链、它的 `aarch64-linux-android` 目标、Android NDK r29 和 [cargo-ndk](https://github.com/bbqsrc/cargo-ndk)。recovery 服务针对手机构建，打包工具针对电脑构建：
 
 ```sh
 cargo ndk -t arm64-v8a --platform 30 build --release -p skyward
 cargo build --release -p skyward-pack
 ```
 
-第二系统启动时运行的第一个程序在任何动态库可用之前运行，因此构建为静态程序：
+第二系统的第一个程序在任何动态库可用之前运行，因此构建为静态程序：
 
 ```sh
-RUSTFLAGS="-C target-feature=+crt-static" cargo ndk -t arm64-v8a --platform 30 build --release -p skyward-system-init --target-dir target/system-init
+RUSTFLAGS="-C target-feature=+crt-static" \
+  cargo ndk -t arm64-v8a --platform 30 build --release \
+  -p skyward-system-init --target-dir target/system-init
 ```
 
-打包工具从小米服务器上这个版本的完整更新包中取出原厂 recovery 分区，只读取这个分区所在的部分，并且按照设备配置文件核对 SHA-256：
+解压 `stock/hummer` 中保存的原厂 recovery，校验后打包镜像：
 
 ```sh
-target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img
-```
+cd stock/hummer
+zstd -d -f recovery.img.zst -o recovery.img
+sha256sum --check recovery.img.sha256
+cd ../..
 
-然后在它的基础上构建镜像：
-
-```sh
+mkdir -p out
 target/release/skyward-pack recovery \
-  --stock target/stock/nezha/recovery.img \
+  --stock stock/hummer/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
-  --config devices/nezha.toml \
+  --config devices/hummer.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \
   --mono-license resources/fonts/KirkMono-OFL.txt \
-  --out target/skyward-nezha.img
+  --out out/skyward-hummer.img
 ```
 
-测试和代码检查在电脑上运行；只在手机上运行的代码按照手机目标检查：
+测试和代码检查：
 
 ```sh
 cargo test --workspace
@@ -206,23 +173,29 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo ndk -t arm64-v8a --platform 30 clippy --workspace --all-targets -- -D warnings
 ```
 
-名称以 `on_the_phone` 开头的测试会创建文件系统、挂载分区、设置加密密钥，这些操作只有手机能够完成。把一台已经进入 Skyward、数据分区已经打开的手机通过 adb 连接到电脑，`cargo ndk` 会把每个测试程序推送到手机上运行，测试逐个执行：
-
-```sh
-cargo ndk -t arm64-v8a --platform 30 test -p skyward -p skyward-block -p skyward-files -p skyward-install -p skyward-mtp -p skyward-vab on_the_phone -- --test-threads=1
-```
-
-`skyward-preview` 无需手机，在电脑上把页面绘制成 PNG 文件：每个页面完整绘制成长截图的样子，覆盖它可能处于的各种状态，另外还有触摸和动画过程中某些时刻的屏幕。`--lang` 按照地区代码选择语言，例如 `en` 或者 `zh-TW`：
+`skyward-preview` 在电脑上绘制页面，不需要手机：
 
 ```sh
 cargo run --release -p skyward-preview -- target/preview --lang en
 ```
 
+### 发布
+
+`.github/workflows/hummer.yml` 在每次推送时完成代码检查、测试和构建，并把 zip 作为 artifact 上传。`v*` 标签与工作区版本一致时发布 Release；手动运行并勾选 **Publish the image built as a release** 时发布当前版本。每个 Release 都带有 zip 和 `SHA256SUMS`，Skyward 的更新器会在这里查找最新版本。
+
 ### 翻译
 
-每种语言的文字是 `crates/skyward-ui/locales` 里的一个文件，以地区代码命名，例如 `tr.toml`、`pt-BR.toml`。`en.toml` 是参照文件，每条文字上方的注释说明它显示在哪里。构建时会读取全部文件，缺少某条文字，或者花括号里的名称和英文不一致，构建就会停止。
+每种语言的文字是 `crates/skyward-ui/locales` 中的一个 TOML 文件，以地区代码命名。`en.toml` 是参照文件；缺少文字或占位符不一致时，构建会停止。用 `skyward-preview --lang <地区代码>` 绘制对应语言的页面，检查文字是否放得下。
 
-修正翻译时，直接修改对应语言文件里的文字。用 `skyward-preview --lang` 把页面按这种语言绘制出来检查效果：每绘制完一个页面，它会列出这个页面上显示不下的文字：`cut short in` 是以省略号结尾的文字，`set at 80% in` 是为了放进按键、按钮或滑动条而缩小了字号的文字，`past the edge in` 是超出屏幕的文字，`overlap in` 是互相重叠的两段文字。
+## 说明
+
+- 这是非官方移植，与一加和上游 Skyward 项目都没有隶属关系。
+- 镜像基于 `PKR110_17.0.0.101(CN01)` 打包。其他原厂版本可能需要重新移植，至少需要更换对应的原厂 recovery 分区。
+- 刷入 recovery 可能导致手机变砖。请先备份重要数据。
+
+## 致谢
+
+Skyward 由 Kirk Lin 和贡献者编写：<https://github.com/kirklin/skyward>。一加 Ace 5 Pro 的移植、设备配置和发布流程在本分支中，由 [venti1112](https://github.com/venti1112) 完成。
 
 ## 许可证
 
