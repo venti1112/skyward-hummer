@@ -642,10 +642,12 @@ security = "Sicurezza"
 forget_lock = "Elimina la password memorizzata"
 forget_lock_note = "Al prossimo avvio verrà chiesta di nuovo."
 lock_deleted = "La password memorizzata è stata eliminata"
+no_lock = "Nessuna password memorizzata"
 
 forget_wifi = "Elimina le reti Wi-Fi memorizzate"
 forget_wifi_note = "Il recovery non si connette più da solo."
 wifi_deleted = "Le reti Wi-Fi memorizzate sono state eliminate"
+no_wifi = "Nessuna rete Wi-Fi memorizzata"
 
 [reboot]
 to = "Riavvia in"

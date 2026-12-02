@@ -397,15 +397,18 @@ mod tests {
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Settings, &f, &i);
         app.set_kept(true);
-        // The row is there while one is kept, and takes it away.
+        // The row takes the kept password away, and stays to say there is
+        // nothing left to take away.
         assert_eq!(tap(&mut app, &f, &i, Action::ForgetKept), vec![Effect::ForgetSecret]);
         app.lock_deleted(0);
         assert!(!app.state.kept_lock);
         assert_eq!(toast(&app), Some("已删除记住的密码"));
         assert!(
-            app.frame(&f, &i).hits.iter().all(|h| h.action != Action::ForgetKept),
-            "the row goes with the password it was for"
+            app.frame(&f, &i).hits.iter().any(|h| h.action == Action::ForgetKept),
+            "the row stays with nothing to take away"
         );
+        assert!(tap(&mut app, &f, &i, Action::ForgetKept).is_empty(), "nothing is taken away");
+        assert_eq!(toast(&app), Some("没有记住的密码"));
     }
 
     #[test]

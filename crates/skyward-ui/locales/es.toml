@@ -642,10 +642,12 @@ security = "Seguridad"
 forget_lock = "Borrar la contraseña guardada"
 forget_lock_note = "El próximo inicio vuelve a pedir el bloqueo."
 lock_deleted = "La contraseña guardada se ha borrado"
+no_lock = "No hay ninguna contraseña guardada"
 
 forget_wifi = "Borrar las redes Wi-Fi guardadas"
 forget_wifi_note = "La recuperación ya no se une a ellas sola."
 wifi_deleted = "Las redes Wi-Fi guardadas se han borrado"
+no_wifi = "No hay ninguna red Wi-Fi guardada"
 
 [reboot]
 to = "Reiniciar en"

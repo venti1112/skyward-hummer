@@ -720,10 +720,12 @@ security = "Security"
 forget_lock = "Delete the kept password"
 forget_lock_note = "The next start asks for the screen lock again."
 lock_deleted = "The kept password is gone"
+no_lock = "No password is kept"
 
 forget_wifi = "Delete the kept Wi-Fi networks"
 forget_wifi_note = "The recovery joins none of them by itself."
 wifi_deleted = "The kept Wi-Fi networks are gone"
+no_wifi = "No Wi-Fi network is kept"
 
 # Where the phone can restart to.
 [reboot]

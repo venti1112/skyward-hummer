@@ -642,10 +642,12 @@ security = "Sécurité"
 forget_lock = "Supprimer le mot de passe mémorisé"
 forget_lock_note = "Au prochain démarrage, il sera demandé à nouveau."
 lock_deleted = "Le mot de passe mémorisé est supprimé"
+no_lock = "Aucun mot de passe mémorisé"
 
 forget_wifi = "Supprimer les réseaux Wi-Fi mémorisés"
 forget_wifi_note = "La restauration ne s'y connecte plus d'elle-même."
 wifi_deleted = "Les réseaux Wi-Fi mémorisés sont supprimés"
+no_wifi = "Aucun réseau Wi-Fi mémorisé"
 
 [reboot]
 to = "Redémarrer vers"

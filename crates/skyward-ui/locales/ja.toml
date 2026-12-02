@@ -632,10 +632,12 @@ security = "セキュリティ"
 forget_lock = "記憶したパスワードを削除"
 forget_lock_note = "次回の起動ではパスワードを再度入力します。"
 lock_deleted = "記憶したパスワードを削除しました"
+no_lock = "記憶したパスワードはありません"
 
 forget_wifi = "保存した Wi-Fi ネットワークを削除"
 forget_wifi_note = "起動時に自動接続しなくなります。"
 wifi_deleted = "保存した Wi-Fi ネットワークを削除しました"
+no_wifi = "保存した Wi-Fi ネットワークはありません"
 
 [reboot]
 to = "再起動先"

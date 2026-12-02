@@ -632,10 +632,12 @@ security = "安全"
 forget_lock = "刪除記住的密碼"
 forget_lock_note = "刪除後下次啟動需要重新輸入鎖屏密碼。"
 lock_deleted = "已刪除記住的密碼"
+no_lock = "沒有記住的密碼"
 
 forget_wifi = "刪除儲存的 Wi-Fi 網路"
 forget_wifi_note = "開機不再自動連接這些網路。"
 wifi_deleted = "已刪除儲存的 Wi-Fi 網路"
+no_wifi = "沒有儲存的 Wi-Fi 網路"
 
 [reboot]
 to = "重新啟動到"

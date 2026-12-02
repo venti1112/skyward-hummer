@@ -632,10 +632,12 @@ security = "安全"
 forget_lock = "删除记住的密码"
 forget_lock_note = "删除后下次启动需要重新输入锁屏密码。"
 lock_deleted = "已删除记住的密码"
+no_lock = "没有记住的密码"
 
 forget_wifi = "删除保存的 Wi-Fi 网络"
 forget_wifi_note = "开机不再自动连接这些网络。"
 wifi_deleted = "已删除保存的 Wi-Fi 网络"
+no_wifi = "没有保存的 Wi-Fi 网络"
 
 [reboot]
 to = "重启到"

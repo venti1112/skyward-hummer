@@ -632,10 +632,12 @@ security = "Keamanan"
 forget_lock = "Hapus kata sandi tersimpan"
 forget_lock_note = "Saat menyala berikutnya kata sandi diminta lagi."
 lock_deleted = "Kata sandi tersimpan sudah dihapus"
+no_lock = "Tidak ada kata sandi tersimpan"
 
 forget_wifi = "Hapus jaringan Wi-Fi tersimpan"
 forget_wifi_note = "Recovery tidak lagi tersambung otomatis."
 wifi_deleted = "Jaringan Wi-Fi tersimpan sudah dihapus"
+no_wifi = "Tidak ada jaringan Wi-Fi tersimpan"
 
 [reboot]
 to = "Mulai ulang ke"

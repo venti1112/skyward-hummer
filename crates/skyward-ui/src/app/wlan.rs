@@ -397,8 +397,10 @@ mod tests {
         assert_eq!(app.state.wifi_saved, 0);
         assert_eq!(toast(&app), Some("已删除保存的 Wi-Fi 网络"));
         assert!(
-            app.frame(&f, &i).hits.iter().all(|h| h.action != Action::ForgetWifi),
-            "the row goes with the networks it was for"
+            app.frame(&f, &i).hits.iter().any(|h| h.action == Action::ForgetWifi),
+            "the row stays with nothing to take away"
         );
+        assert!(tap(&mut app, &f, &i, Action::ForgetWifi).is_empty(), "nothing is taken away");
+        assert_eq!(toast(&app), Some("没有保存的 Wi-Fi 网络"));
     }
 }

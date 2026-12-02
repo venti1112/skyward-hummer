@@ -149,10 +149,20 @@ impl App {
                     return vec![Effect::ForgetSecret];
                 }
             }
-            // The screen lock kept is taken away: the switch on the
-            // partition's page goes off with it.
-            Action::ForgetWifi => return vec![Effect::ForgetWifi],
+            // What the settings take away is taken away here; with nothing
+            // kept, the row says so and takes nothing away.
+            Action::ForgetWifi => {
+                if self.state.wifi_saved == 0 {
+                    self.say(l.pick(texts::settings::NO_WIFI), now);
+                    return Vec::new();
+                }
+                return vec![Effect::ForgetWifi];
+            }
             Action::ForgetKept => {
+                if !self.state.kept_lock {
+                    self.say(l.pick(texts::settings::NO_LOCK), now);
+                    return Vec::new();
+                }
                 self.state.keep_lock = false;
                 self.refresh();
                 return vec![Effect::ForgetSecret];

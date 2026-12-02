@@ -647,10 +647,12 @@ security = "Bezpieczeństwo"
 forget_lock = "Usuń zapisane hasło"
 forget_lock_note = "Przy następnym starcie hasło zostanie zapytane ponownie."
 lock_deleted = "Zapisane hasło zostało usunięte"
+no_lock = "Brak zapisanego hasła"
 
 forget_wifi = "Usuń zapisane sieci Wi-Fi"
 forget_wifi_note = "Recovery nie łączy się z nimi już sam."
 wifi_deleted = "Zapisane sieci Wi-Fi zostały usunięte"
+no_wifi = "Brak zapisanych sieci Wi-Fi"
 
 [reboot]
 to = "Restart do"
