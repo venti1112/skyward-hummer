@@ -689,7 +689,7 @@ checking = "Vérification"
 to_see_files = "Déchiffrez pour voir les fichiers du téléphone"
 
 remember = "Mémoriser le mot de passe"
-remember_note = "Ouvre la partition au démarrage ; faux, il est supprimé"
+remember_note = "Ouvre la partition au démarrage"
 lock_forgotten = "Le mot de passe mémorisé a échoué et est supprimé"
 
 [install]

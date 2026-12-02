@@ -684,7 +684,7 @@ checking = "Doğrulanıyor"
 to_see_files = "Telefonun dosyalarını görmek için şifreyi çözün"
 
 remember = "Parolayı hatırla"
-remember_note = "Açılışta bölümü açar; yanlışsa silinir"
+remember_note = "Açılışta bölümü açar"
 lock_forgotten = "Saklanan parola yanlıştı ve silindi"
 
 [install]

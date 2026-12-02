@@ -689,7 +689,7 @@ checking = "Verifica in corso"
 to_see_files = "Decripta per vedere i file del telefono"
 
 remember = "Ricorda la password"
-remember_note = "Apre la partizione all'avvio; se sbaglia, si cancella"
+remember_note = "Apre la partizione all'avvio"
 lock_forgotten = "La password memorizzata non era giusta ed è cancellata"
 
 [install]

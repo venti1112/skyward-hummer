@@ -689,7 +689,7 @@ checking = "Comprobando"
 to_see_files = "Descifra para ver los archivos del teléfono"
 
 remember = "Recordar la contraseña"
-remember_note = "Abre la partición al iniciar; si falla, se borra"
+remember_note = "Abre la partición al iniciar"
 lock_forgotten = "La contraseña guardada no sirvió y se borró"
 
 [install]

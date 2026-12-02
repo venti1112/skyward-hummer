@@ -684,7 +684,7 @@ checking = "Wird geprüft"
 to_see_files = "Entschlüsseln, um die Dateien zu sehen"
 
 remember = "Passwort merken"
-remember_note = "Öffnet die Partition beim Start; falsch heißt gelöscht"
+remember_note = "Öffnet die Partition beim Start"
 lock_forgotten = "Das gemerkte Passwort stimmte nicht und ist gelöscht"
 
 [install]

@@ -44,13 +44,7 @@ fn read_file() -> Result<Option<String>> {
 /// then moved over it, root's alone and with /metadata writable only
 /// meanwhile.
 pub fn write(code: &str) -> Result<()> {
-    with_metadata(|| {
-        skyward_vab::metadata_writable(true)?;
-        let wrote = write_file(code);
-        let back = skyward_vab::metadata_writable(false);
-        wrote?;
-        back
-    })
+    with_metadata(|| skyward_block::mount::with_writable(Path::new(METADATA), || write_file(code)))
 }
 
 fn write_file(code: &str) -> Result<()> {
@@ -66,13 +60,17 @@ fn write_file(code: &str) -> Result<()> {
 
 /// Take the kept screen lock away: none is left for the starts to come.
 pub fn forget() -> Result<()> {
-    match fs::remove_file(FILE) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e).with_context(|| format!("remove {FILE}")),
-    }?;
-    // The removal goes to the disk it was written to.
-    with_metadata(|| File::open(FOLDER).and_then(|folder| folder.sync_all()).with_context(|| format!("write {FOLDER}")))
+    with_metadata(|| {
+        skyward_block::mount::with_writable(Path::new(METADATA), || {
+            match fs::remove_file(FILE) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e).with_context(|| format!("remove {FILE}")),
+            }?;
+            // The removal goes to the disk it was written to.
+            File::open(FOLDER).and_then(|folder| folder.sync_all()).with_context(|| format!("write {FOLDER}"))
+        })
+    })
 }
 
 /// Do `work` on /metadata, mounted read-only for the moment where it is not

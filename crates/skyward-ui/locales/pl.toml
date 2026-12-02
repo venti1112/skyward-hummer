@@ -694,7 +694,7 @@ checking = "Sprawdzanie"
 to_see_files = "Odszyfruj, aby zobaczyć pliki telefonu"
 
 remember = "Zapamiętaj hasło"
-remember_note = "Otwiera partycję przy starcie; błędne jest usuwane"
+remember_note = "Otwiera partycję przy starcie"
 lock_forgotten = "Zapisane hasło nie zadziałało i zostało usunięte"
 
 [install]

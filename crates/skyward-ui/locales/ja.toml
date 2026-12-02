@@ -679,7 +679,7 @@ checking = "確認中"
 to_see_files = "復号するとデバイス内のファイルを表示できます"
 
 remember = "パスワードを記憶"
-remember_note = "起動時に自動で復号。違えば削除されます"
+remember_note = "起動時に自動で復号します"
 lock_forgotten = "保存したパスワードが違ったため削除しました"
 
 [install]

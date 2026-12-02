@@ -679,7 +679,7 @@ checking = "正在驗證"
 to_see_files = "解密後可查看本機檔案"
 
 remember = "記住密碼"
-remember_note = "開機時自動解密，密碼不對會自動刪除"
+remember_note = "開機時自動解密"
 lock_forgotten = "儲存的密碼不對，已刪除"
 
 [install]

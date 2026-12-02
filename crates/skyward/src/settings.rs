@@ -46,13 +46,7 @@ fn read_file() -> Result<Kept> {
 /// Write `settings` whole: into a file beside theirs, flushed, then moved
 /// over it, with /metadata writable only meanwhile.
 pub fn write(settings: &Settings) -> Result<()> {
-    with_metadata(|| {
-        skyward_vab::metadata_writable(true)?;
-        let wrote = write_file(settings);
-        let back = skyward_vab::metadata_writable(false);
-        wrote?;
-        back
-    })
+    with_metadata(|| skyward_block::mount::with_writable(Path::new(METADATA), || write_file(settings)))
 }
 
 fn write_file(settings: &Settings) -> Result<()> {

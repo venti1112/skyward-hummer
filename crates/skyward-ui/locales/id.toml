@@ -679,7 +679,7 @@ checking = "Memeriksa"
 to_see_files = "Dekripsi untuk melihat file ponsel"
 
 remember = "Ingat kata sandi"
-remember_note = "Membuka partisi saat menyala; yang salah dihapus"
+remember_note = "Membuka partisi saat menyala"
 lock_forgotten = "Kata sandi tersimpan salah dan dihapus"
 
 [install]

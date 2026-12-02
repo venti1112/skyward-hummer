@@ -773,7 +773,7 @@ checking = "Checking"
 to_see_files = "Decrypt to see the phone's files"
 
 remember = "Remember the password"
-remember_note = "Opens the partition at start; a wrong one is deleted"
+remember_note = "Opens the partition at start"
 lock_forgotten = "The kept password did not work and is gone"
 
 # The install page: the system on the phone now, and where a package can

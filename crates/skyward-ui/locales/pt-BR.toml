@@ -689,7 +689,7 @@ checking = "Verificando"
 to_see_files = "Descriptografe para ver os arquivos"
 
 remember = "Lembrar a senha"
-remember_note = "Abre a partição ao iniciar; se falhar, é apagada"
+remember_note = "Abre a partição ao iniciar"
 lock_forgotten = "A senha guardada não serviu e foi apagada"
 
 [install]
