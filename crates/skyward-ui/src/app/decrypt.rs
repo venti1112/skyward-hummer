@@ -93,6 +93,16 @@ impl App {
         self.refresh();
     }
 
+    /// The screen lock kept is gone, taken away from the settings: none is
+    /// asked for at the next start.
+    pub fn lock_deleted(&mut self, now: u64) {
+        self.state.kept_lock = false;
+        self.state.keep_lock = false;
+        self.refresh();
+        let said = self.state.lang.pick(texts::settings::LOCK_DELETED);
+        self.say(said, now);
+    }
+
     /// What was kept opened nothing, and is gone: the page asks for it
     /// again, and says why.
     pub fn lock_forgotten(&mut self, now: u64) {
@@ -358,5 +368,21 @@ mod tests {
         app.lock_forgotten(1000);
         assert!((app.state.keep_lock, app.state.kept_lock) == (false, false));
         assert_eq!(toast(&app), Some("保存的密码不对，已删除"));
+    }
+
+    #[test]
+    fn the_password_kept_is_deleted_from_the_settings() {
+        let (f, i) = (fonts(), info());
+        let mut app = opened(Screen::Settings, &f, &i);
+        app.set_kept(true);
+        // The row is there while one is kept, and takes it away.
+        assert_eq!(tap(&mut app, &f, &i, Action::ForgetKept), vec![Effect::ForgetSecret]);
+        app.lock_deleted(0);
+        assert!(!app.state.kept_lock);
+        assert_eq!(toast(&app), Some("已删除记住的密码"));
+        assert!(
+            app.frame(&f, &i).hits.iter().all(|h| h.action != Action::ForgetKept),
+            "the row goes with the password it was for"
+        );
     }
 }

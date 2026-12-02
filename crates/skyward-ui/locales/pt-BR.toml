@@ -574,6 +574,7 @@ advanced = "Avançado"
 settings = "Configurações"
 reboot = "Reiniciar"
 about = "Sobre o telefone"
+
 specs = "Todas as especificações"
 logs = "Exportar logs"
 screen_timeout = "Tempo limite da tela"
@@ -627,10 +628,16 @@ vibration = "Vibração"
 touch_vibration = "Vibração ao tocar"
 vibration_intensity = "Intensidade da vibração"
 general = "Geral"
+
 file_transfer = "Transferência de arquivos"
 file_transfer_note = "Quando ativada, um computador pode gerenciar os arquivos do armazenamento interno, depois que ele for descriptografado."
 debugging = "Depuração"
 about = "Sobre"
+
+security = "Segurança"
+forget_lock = "Apagar a senha guardada"
+forget_lock_note = "O próximo início pede a senha de novo."
+lock_deleted = "A senha guardada foi apagada"
 
 [reboot]
 to = "Reiniciar em"

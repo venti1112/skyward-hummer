@@ -564,6 +564,7 @@ advanced = "詳細設定"
 settings = "設定"
 reboot = "再起動"
 about = "デバイス情報"
+
 specs = "すべての仕様"
 logs = "ログをエクスポート"
 screen_timeout = "画面消灯"
@@ -617,10 +618,16 @@ vibration = "バイブレーション"
 touch_vibration = "タッチバイブレーション"
 vibration_intensity = "バイブレーションの強さ"
 general = "全般"
+
 file_transfer = "ファイル転送"
 file_transfer_note = "オンにすると、内部ストレージの復号後に、パソコンから内部ストレージのファイルを管理できます。"
 debugging = "デバッグ"
 about = "情報"
+
+security = "セキュリティ"
+forget_lock = "記憶したパスワードを削除"
+forget_lock_note = "次回の起動ではパスワードを再度入力します。"
+lock_deleted = "記憶したパスワードを削除しました"
 
 [reboot]
 to = "再起動先"

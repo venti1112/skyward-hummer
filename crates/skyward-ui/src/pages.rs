@@ -385,7 +385,20 @@ pub fn settings(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
     ]);
     out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone)]));
-    y = widgets::section(&mut c, t, f, general.bottom, "USB");
+    // The screen lock the recovery keeps can be taken away here, for a
+    // phone handed on or a lock about to change: the section is there only
+    // while one is kept.
+    let mut below = general.bottom;
+    if s.kept_lock {
+        let y = widgets::section(&mut c, t, f, below, l.pick(texts::settings::SECURITY));
+        let forget = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::settings::FORGET_LOCK))
+            .icon(SLATE, Icon::Lock)
+            .subtitle(l.pick(texts::settings::FORGET_LOCK_NOTE))
+            .trail(Trail::None)]);
+        out.extend(hits(&forget.rows, &[Action::ForgetKept]));
+        below = forget.bottom;
+    }
+    y = widgets::section(&mut c, t, f, below, "USB");
     let usb = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::settings::FILE_TRANSFER)).icon(BLUE, Icon::Usb).trail(Trail::Switch(s.file_transfer))]);
     out.extend(hits(&usb.rows, &[Action::Toggle(Switch::FileTransfer)]));
     y = widgets::footnote(&mut c, t, f, usb.bottom, l.pick(texts::settings::FILE_TRANSFER_NOTE));

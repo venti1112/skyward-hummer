@@ -650,6 +650,7 @@ advanced = "Advanced"
 settings = "Settings"
 reboot = "Reboot"
 about = "About phone"
+
 specs = "All specs"
 logs = "Export logs"
 screen_timeout = "Screen timeout"
@@ -705,10 +706,16 @@ vibration = "Vibration"
 touch_vibration = "Touch vibration"
 vibration_intensity = "Vibration intensity"
 general = "General"
+
 file_transfer = "File transfer"
 file_transfer_note = "When on, a computer can manage the files in internal storage, once it is decrypted."
 debugging = "Debugging"
 about = "About"
+
+security = "Security"
+forget_lock = "Delete the kept password"
+forget_lock_note = "The next start asks for the screen lock again."
+lock_deleted = "The kept password is gone"
 
 # Where the phone can restart to.
 [reboot]

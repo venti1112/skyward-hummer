@@ -282,6 +282,8 @@ pub enum Action {
     /// Keep the screen lock typed now for the starts to come, or stop
     /// keeping one.
     Remember,
+    /// Take the screen lock the recovery keeps away, from the settings.
+    ForgetKept,
     /// A swipe-to-confirm track; dragging the knob to the far end confirms.
     Confirm(Confirm),
     /// The pattern grid on the unlock page.

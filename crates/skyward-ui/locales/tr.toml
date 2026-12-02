@@ -569,6 +569,7 @@ advanced = "Gelişmiş"
 settings = "Ayarlar"
 reboot = "Yeniden başlat"
 about = "Telefon hakkında"
+
 specs = "Tüm özellikler"
 logs = "Günlükleri dışa aktar"
 screen_timeout = "Ekran zaman aşımı"
@@ -622,10 +623,16 @@ vibration = "Titreşim"
 touch_vibration = "Dokunma titreşimi"
 vibration_intensity = "Titreşim şiddeti"
 general = "Genel"
+
 file_transfer = "Dosya aktarımı"
 file_transfer_note = "Açıkken, şifresi çözüldükten sonra dahili depolamadaki dosyalar bilgisayardan yönetilebilir."
 debugging = "Hata ayıklama"
 about = "Hakkında"
+
+security = "Güvenlik"
+forget_lock = "Saklanan parolayı sil"
+forget_lock_note = "Sonraki açılışta ekran kilidi yeniden sorulur."
+lock_deleted = "Saklanan parola silindi"
 
 [reboot]
 to = "Hedef"

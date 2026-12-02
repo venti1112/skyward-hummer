@@ -574,6 +574,7 @@ advanced = "Avancé"
 settings = "Paramètres"
 reboot = "Redémarrage"
 about = "À propos du téléphone"
+
 specs = "Spécifications"
 logs = "Exporter les journaux"
 screen_timeout = "Mise en veille"
@@ -627,10 +628,16 @@ vibration = "Vibration"
 touch_vibration = "Vibration au toucher"
 vibration_intensity = "Intensité de la vibration"
 general = "Général"
+
 file_transfer = "Transfert de fichiers"
 file_transfer_note = "Si cette option est activée, un ordinateur peut gérer les fichiers du stockage interne, une fois celui-ci déchiffré."
 debugging = "Débogage"
 about = "À propos"
+
+security = "Sécurité"
+forget_lock = "Supprimer le mot de passe mémorisé"
+forget_lock_note = "Au prochain démarrage, il sera demandé à nouveau."
+lock_deleted = "Le mot de passe mémorisé est supprimé"
 
 [reboot]
 to = "Redémarrer vers"

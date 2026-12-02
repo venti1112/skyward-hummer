@@ -148,6 +148,13 @@ impl App {
                     return vec![Effect::ForgetSecret];
                 }
             }
+            // The screen lock kept is taken away: the switch on the
+            // partition's page goes off with it.
+            Action::ForgetKept => {
+                self.state.keep_lock = false;
+                self.refresh();
+                return vec![Effect::ForgetSecret];
+            }
             Action::ModuleScript => {
                 if let Some(job) = self.state.module_job.as_mut().filter(|job| job.stage == ModuleStage::Ready) {
                     job.script.toggle();

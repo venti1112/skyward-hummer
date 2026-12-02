@@ -2712,12 +2712,21 @@ impl Pages<'_> {
                 let job = decrypt::Job::Unlock { closed: self.closed.clone(), user, credential: code.into_bytes() };
                 self.decryptor = Some(Decryptor::start(job)?);
             }
-            Effect::ForgetSecret => {
-                secret::forget()?;
-                self.kept_lock = None;
-                self.lock_tried = true;
-                self.app.set_kept(false);
-            }
+            // Taking the screen lock kept away fails to no worse than a
+            // page that says so: the settings row stays, and the phone is
+            // as it was.
+            Effect::ForgetSecret => match secret::forget() {
+                Ok(()) => {
+                    skyward_sys::kmsg("the screen lock kept is taken away")?;
+                    self.kept_lock = None;
+                    self.lock_tried = true;
+                    self.app.lock_deleted(now);
+                }
+                Err(e) => {
+                    skyward_sys::kmsg(&format!("the screen lock kept was not taken away: {e:#}"))?;
+                    self.app.report(&format!("{e:#}"), now);
+                }
+            },
             Effect::ReadDir(folder) => list(&mut self.app, folder)?,
             Effect::ReadPlace(place, folder) => list_place(&mut self.app, place, folder)?,
             Effect::Paste { op, path, into, clash } => self.paste(op, path, into, clash, now)?,

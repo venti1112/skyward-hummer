@@ -564,6 +564,7 @@ advanced = "進階"
 settings = "設定"
 reboot = "重新啟動"
 about = "關於手機"
+
 specs = "全部規格與資訊"
 logs = "匯出記錄"
 screen_timeout = "螢幕自動關閉"
@@ -617,10 +618,16 @@ vibration = "震動"
 touch_vibration = "觸控震動"
 vibration_intensity = "震動強度"
 general = "一般"
+
 file_transfer = "檔案傳輸"
 file_transfer_note = "開啟後，可在電腦上管理內部儲存空間中的檔案，需先完成「解密」。"
 debugging = "偵錯"
 about = "關於"
+
+security = "安全"
+forget_lock = "刪除記住的密碼"
+forget_lock_note = "刪除後下次啟動需要重新輸入鎖屏密碼。"
+lock_deleted = "已刪除記住的密碼"
 
 [reboot]
 to = "重新啟動到"

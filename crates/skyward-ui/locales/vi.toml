@@ -569,6 +569,7 @@ advanced = "Nâng cao"
 settings = "Cài đặt"
 reboot = "Khởi động lại"
 about = "Về điện thoại"
+
 specs = "Tất cả thông số"
 logs = "Xuất nhật ký"
 screen_timeout = "Tự tắt màn hình"
@@ -622,10 +623,16 @@ vibration = "Rung"
 touch_vibration = "Rung khi chạm"
 vibration_intensity = "Cường độ rung"
 general = "Chung"
+
 file_transfer = "Truyền tệp"
 file_transfer_note = "Khi bật, máy tính có thể quản lý các tệp trong bộ nhớ trong sau khi bộ nhớ được giải mã."
 debugging = "Gỡ lỗi"
 about = "Giới thiệu"
+
+security = "Bảo mật"
+forget_lock = "Xoá mật khẩu đã lưu"
+forget_lock_note = "Lần khởi động tới sẽ hỏi lại mật khẩu."
+lock_deleted = "Đã xoá mật khẩu đã lưu"
 
 [reboot]
 to = "Khởi động lại vào"

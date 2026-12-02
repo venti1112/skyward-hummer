@@ -564,6 +564,7 @@ advanced = "Lanjutan"
 settings = "Setelan"
 reboot = "Mulai ulang"
 about = "Tentang ponsel"
+
 specs = "Semua spesifikasi"
 logs = "Ekspor log"
 screen_timeout = "Waktu tunggu layar"
@@ -617,10 +618,16 @@ vibration = "Getaran"
 touch_vibration = "Getaran sentuhan"
 vibration_intensity = "Intensitas getaran"
 general = "Umum"
+
 file_transfer = "Transfer file"
 file_transfer_note = "Jika aktif, komputer dapat mengelola file di penyimpanan internal setelah penyimpanan itu didekripsi."
 debugging = "Proses debug"
 about = "Tentang"
+
+security = "Keamanan"
+forget_lock = "Hapus kata sandi tersimpan"
+forget_lock_note = "Saat menyala berikutnya kata sandi diminta lagi."
+lock_deleted = "Kata sandi tersimpan sudah dihapus"
 
 [reboot]
 to = "Mulai ulang ke"

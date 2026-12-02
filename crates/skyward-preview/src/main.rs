@@ -212,9 +212,13 @@ fn main() -> Result<()> {
         app.state.dark = dark;
         app.state.data = data;
         app.state.pattern = pattern.to_vec();
-        // The home page's modules row counts what the phone serves.
+        // The home page's modules row counts what the phone serves, and the
+        // settings show the section that takes a kept screen lock away.
         if screen == Screen::Home {
             app.set_modules(Ok(phone_modules()));
+        }
+        if screen == Screen::Settings {
+            app.set_kept(true);
         }
         let path = out.join(format!("{name}.png"));
         write_png(&path, &whole_page(&mut app, &fonts, info))?;

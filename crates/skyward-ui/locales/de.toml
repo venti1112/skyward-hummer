@@ -569,6 +569,7 @@ advanced = "Erweitert"
 settings = "Einstellungen"
 reboot = "Neustart"
 about = "Über das Telefon"
+
 specs = "Alle Spezifikationen"
 logs = "Logs exportieren"
 screen_timeout = "Display-Timeout"
@@ -622,10 +623,16 @@ vibration = "Vibration"
 touch_vibration = "Bei Berührung vibrieren"
 vibration_intensity = "Vibrationsstärke"
 general = "Allgemein"
+
 file_transfer = "Dateiübertragung"
 file_transfer_note = "Wenn aktiviert, kann ein Computer die Dateien im internen Speicher verwalten, sobald dieser entschlüsselt ist."
 debugging = "Debugging"
 about = "Info"
+
+security = "Sicherheit"
+forget_lock = "Gemerktes Passwort löschen"
+forget_lock_note = "Beim nächsten Start wird das Passwort wieder gefragt."
+lock_deleted = "Das gemerkte Passwort ist gelöscht"
 
 [reboot]
 to = "Neustart in"
