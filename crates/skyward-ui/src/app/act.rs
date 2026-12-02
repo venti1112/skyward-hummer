@@ -396,6 +396,21 @@ impl App {
                 self.state.next_slot = Some(slot);
                 self.refresh();
             }
+            Action::BrowserEdit => {
+                self.state.browser.editing = true;
+                self.state.browser.address = self.state.browser.url.clone();
+                self.edits += 1;
+                self.refresh();
+            }
+            Action::BrowserGo => return self.browser_go(),
+            Action::BrowserBack => return self.browser_back(),
+            Action::BrowserForward => return self.browser_forward(),
+            Action::BrowserReload => return self.browser_reload(),
+            Action::BrowserClear => {
+                self.state.browser.address.clear();
+                self.edits += 1;
+                self.refresh();
+            }
             Action::Type(cap) if self.screen() == Screen::Terminal => return self.term_typed(cap),
             Action::Type(cap) if self.screen() == Screen::Editor => self.edit_typed(cap),
             Action::Type(cap) => return self.type_key(cap, now),
@@ -674,6 +689,7 @@ impl App {
     fn typing(&mut self) -> &mut String {
         match self.screen() {
             Screen::Search => &mut self.state.search,
+            Screen::Browser => &mut self.state.browser.address,
             Screen::Decrypt => &mut self.state.code,
             Screen::Rename => &mut self.state.new_name,
             Screen::WlanPassword => &mut self.state.password,
@@ -719,6 +735,7 @@ impl App {
                         return self.act(Action::Open(first.screen), now);
                     }
                 }
+                Screen::Browser => return self.browser_go(),
                 Screen::Decrypt if self.state.code.is_empty() => self.say(l.pick(texts::toast::ENTER_LOCK), now),
                 Screen::Decrypt => {
                     let code = std::mem::take(&mut self.state.code);

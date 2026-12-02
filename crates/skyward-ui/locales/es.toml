@@ -597,6 +597,7 @@ restore = "Restaurar"
 mount = "Montar"
 wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
+browser = "Navegador"
 filesystems = "Sistemas de archivos"
 
 [home]
@@ -1443,3 +1444,15 @@ failed = "No se pudo instalar el módulo"
 one = "{n} módulo"
 many = "{n} módulos"
 other = "{n} módulos"
+
+[browser]
+address = "Buscar o escribir dirección"
+go = "Ir"
+loading = "Cargando…"
+empty = "Escribe una dirección para abrir una página. Las páginas se muestran sin JavaScript."
+no_script = "Las páginas se muestran sin JavaScript."
+try_again = "Prueba otra dirección."
+failed = "No se pudo abrir la página: {why}"
+why_bad_address = "no se puede abrir la dirección"
+why_status = "el servidor respondió {code}"
+why_empty = "la página estaba vacía"

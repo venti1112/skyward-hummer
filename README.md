@@ -251,13 +251,18 @@ in, and checks its SHA-256 against the device file:
 target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img
 ```
 
-Then it builds the image on top of it:
+Then it builds the image on top of it. The browser's C++ runtime travels in
+the image beside the service, stripped of the symbols it does not need:
 
 ```sh
+"$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+  -o target/libc++_shared.so \
+  "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 target/release/skyward-pack recovery \
   --stock target/stock/nezha/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
+  --cxx target/libc++_shared.so \
   --config devices/nezha.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \

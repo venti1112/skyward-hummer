@@ -11,7 +11,7 @@ use skyward_net::wlan::{Bands, Joined, Link, Network, Power, Stage as Joining, T
 use skyward_root::{Installed, Module, Solution, Store};
 use skyward_systems::{Named, Other, Overview, Who};
 use skyward_ui::app::{
-    Action, Adding, App, Asked, BackupAt, BackupEnd, BackupEntry, BackupJob, BackupRefusal, Choice, Clip, Damage, Data, DownloadEnd,
+    Action, Adding, App, Asked, BackupAt, BackupEnd, BackupEntry, BackupJob, BackupRefusal, BrowserStatus, Choice, Clip, Damage, Data, DownloadEnd,
     DownloadJob, EraseStop, Field, FileKind, FileOp, FileRow, FileTask, FsAction, FsRow, Have, Held, Install, ItemEnd, JobEnd, Key, Keys,
     ModuleJob, ModuleStage, MountFailure, MountRow, Part, PartKind, PartStop, Pick, Place, Region, Screen, SkywardEnd, SkywardJob, SkywardStage, Source, State,
     SystemChoice, SystemsWork, TermEnd, Touch, UsbDrive, UsbLink, SCREEN_OFF, listed,
@@ -468,7 +468,7 @@ fn main() -> Result<()> {
     let adding = |app: &mut App, name: &str, security: Security, field: Field, choosing: bool| {
         app.state.adding = Some(Adding { name: name.into(), security, field, choosing });
     };
-    let pages: [PageShot; 190] = [
+    let pages: [PageShot; 193] = [
         ("11-install-light-locked", Screen::Install, false, &|app| {
             app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         }),
@@ -628,6 +628,17 @@ fn main() -> Result<()> {
         ("62-files-empty-light", Screen::Files, false, &|app| app.set_files("/cust".into(), Ok(Vec::new()), LISTED)),
         ("63-files-unreadable-dark", Screen::Files, true, &|app| {
             app.set_files("/sys/kernel/debug".into(), Err("read /sys/kernel/debug: Permission denied (os error 13)".into()), LISTED)
+        }),
+        ("191-browser-light", Screen::Browser, false, &|_| {}),
+        ("192-browser-dark-loading", Screen::Browser, true, &|app| {
+            app.state.browser.address = "example.com".into();
+            app.state.browser.url = "https://example.com/".into();
+            app.state.browser.status = BrowserStatus::Loading;
+        }),
+        ("193-browser-light-failed", Screen::Browser, false, &|app| {
+            app.state.browser.address = "example.com".into();
+            app.state.browser.url = "https://example.com/".into();
+            app.state.browser.status = BrowserStatus::Failed(skyward_net::web::Failure::Status(404));
         }),
         ("53-terminal-light", Screen::Terminal, false, &|app| {
             let (rows, cols) = app.term_size(&fonts);
@@ -1629,7 +1640,7 @@ fn whole_page(app: &mut App, f: &Fonts, info: &DeviceInfo) -> Canvas {
         fold.draw(&mut c, &t, &widgets::search_words(&t, f, fold.bar, fold.hint), 0.0);
     }
     if let Some(rows) = &frame.rows {
-        let cx = Ctx { t: &t, f, info, state: &state, term: None, band: None };
+        let cx = Ctx { t: &t, f, info, state: &state, term: None, html: None, band: None };
         for k in 0..rows.count() {
             let mut row = Canvas::new(c.w, (rows.edges[k + 1] - rows.edges[k]) as u32);
             pages::row(screen, &cx, k, &mut row);

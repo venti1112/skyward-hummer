@@ -592,6 +592,7 @@ restore = "Geri yükle"
 mount = "Bağla"
 wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
+browser = "Tarayıcı"
 filesystems = "Dosya sistemleri"
 
 [home]
@@ -1435,3 +1436,15 @@ failed = "Modül yüklenemedi"
 [root_modules.count]
 one = "{n} modül"
 other = "{n} modül"
+
+[browser]
+address = "Ara veya adres gir"
+go = "Git"
+loading = "Yükleniyor…"
+empty = "Bir sayfa açmak için adres girin. Sayfalar JavaScript olmadan gösterilir."
+no_script = "Sayfalar JavaScript olmadan gösterilir."
+try_again = "Başka bir adres deneyin."
+failed = "Sayfa açılamadı: {why}"
+why_bad_address = "adres açılamıyor"
+why_status = "sunucu {code} yanıtını verdi"
+why_empty = "sayfa boştu"

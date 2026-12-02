@@ -602,6 +602,7 @@ restore = "Przywracanie"
 mount = "Montowanie"
 wipe = "Czyszczenie danych"
 relabel = "Konteksty SELinux"
+browser = "Przeglądarka"
 filesystems = "Systemy plików"
 
 [home]
@@ -1451,3 +1452,15 @@ one = "{n} moduł"
 few = "{n} moduły"
 many = "{n} modułów"
 other = "{n} modułu"
+
+[browser]
+address = "Szukaj lub wpisz adres"
+go = "Otwórz"
+loading = "Ładowanie…"
+empty = "Wpisz adres, aby otworzyć stronę. Strony są wyświetlane bez JavaScript."
+no_script = "Strony są wyświetlane bez JavaScript."
+try_again = "Spróbuj innego adresu."
+failed = "Nie udało się otworzyć strony: {why}"
+why_bad_address = "nie można otworzyć adresu"
+why_status = "serwer odpowiedział {code}"
+why_empty = "strona była pusta"

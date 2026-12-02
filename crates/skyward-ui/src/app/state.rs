@@ -218,6 +218,9 @@ pub struct State {
     pub skyward_job: Option<SkywardJob>,
     /// How fast data went over the network joined in the last second.
     pub traffic: Traffic,
+    /// The browser's page: the address, where it has been, and how it
+    /// stands.
+    pub browser: Browser,
 }
 
 impl Default for State {
@@ -316,6 +319,7 @@ impl Default for State {
             skyward_check: SkywardCheck::Idle,
             skyward_job: None,
             traffic: Traffic::default(),
+            browser: Browser::default(),
         }
     }
 }

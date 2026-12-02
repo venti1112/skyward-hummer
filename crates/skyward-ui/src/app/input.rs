@@ -79,6 +79,16 @@ impl App {
                     self.drag = Drag::Scroll { last: y };
                     return fx;
                 }
+                // On the browser's page a finger scrolls the page under the
+                // address bar, and one lifted without moving opens the link
+                // it lies on.
+                if self.screen() == Screen::Browser
+                    && let Some(vp) = self.frame.as_ref().and_then(|fr| fr.web)
+                    && vp.contains(x, y + scroll)
+                {
+                    self.drag = Drag::Web { last: y, x0: x, y0: y, moved: false };
+                    return fx;
+                }
                 // The `<` stays put while the page scrolls; under the bar
                 // only it answers. A pinned strip answers where it shows,
                 // over the rows beneath it, and so does a docked one.
@@ -198,6 +208,10 @@ impl App {
                     self.tracker.add(now, y);
                     self.drag = self.scroll_history(last, y, carry, pitch);
                 }
+                Drag::Web { last, x0, y0, moved } => {
+                    self.browser_scroll(last - y);
+                    self.drag = Drag::Web { last: y, x0, y0, moved: moved || (y - y0).abs() > slop || (x - x0).abs() > slop };
+                }
                 Drag::Waking => self.drag = Drag::Waking,
                 Drag::Held => self.drag = Drag::Held,
                 Drag::Idle => {}
@@ -210,6 +224,7 @@ impl App {
                     fx.extend(self.act(a, now));
                 }
                 Drag::Press { x, y, action: None, .. } if self.screen() == Screen::Editor => self.place_caret(f, x, y + scroll),
+                Drag::Web { moved: false, x0, y0, .. } => fx.extend(self.browser_tap(x0, y0)),
                 Drag::History { pitch, .. } => {
                     // A finger lifted while still moving sends the rows
                     // gliding on.

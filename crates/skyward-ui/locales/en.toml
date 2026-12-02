@@ -673,6 +673,7 @@ restore = "Restore"
 mount = "Mount"
 wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
+browser = "Browser"
 filesystems = "Filesystems"
 
 [home]
@@ -1601,3 +1602,15 @@ failed = "The module couldn't be installed"
 [root_modules.count]
 one = "{n} module"
 other = "{n} modules"
+
+[browser]
+address = "Search or enter address"
+go = "Go"
+loading = "Loading…"
+empty = "Enter an address to open a page. Pages are shown without JavaScript."
+no_script = "Pages are shown without JavaScript."
+try_again = "Try another address."
+failed = "Couldn't open the page: {why}"
+why_bad_address = "the address can't be opened"
+why_status = "the server answered {code}"
+why_empty = "the page was empty"

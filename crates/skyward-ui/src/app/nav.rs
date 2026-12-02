@@ -141,6 +141,19 @@ impl App {
                 self.state.password.clear();
             }
             Screen::WlanNetwork => self.state.details = None,
+            // The browser's keyboard closes first, and then its page goes
+            // back through the addresses shown; the app's page only once
+            // none is left.
+            Screen::Browser => {
+                if self.state.browser.editing {
+                    self.state.browser.editing = false;
+                    self.refresh();
+                    return fx;
+                }
+                if self.state.browser.can_back() {
+                    return self.browser_back();
+                }
+            }
             // A list open over the page closes first.
             Screen::WlanAdd => {
                 if let Some(a) = self.state.adding.as_mut().filter(|a| a.choosing) {

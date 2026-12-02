@@ -587,6 +587,7 @@ restore = "Pulihkan"
 mount = "Mount"
 wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
+browser = "Peramban"
 filesystems = "Sistem file"
 
 [home]
@@ -1427,3 +1428,15 @@ installed = "Modul terpasang"
 failed = "Modul tidak dapat dipasang"
 [root_modules.count]
 other = "{n} modul"
+
+[browser]
+address = "Cari atau masukkan alamat"
+go = "Buka"
+loading = "Memuat…"
+empty = "Masukkan alamat untuk membuka halaman. Halaman ditampilkan tanpa JavaScript."
+no_script = "Halaman ditampilkan tanpa JavaScript."
+try_again = "Coba alamat lain."
+failed = "Halaman tidak bisa dibuka: {why}"
+why_bad_address = "alamat tidak bisa dibuka"
+why_status = "server menjawab {code}"
+why_empty = "halaman kosong"

@@ -94,9 +94,15 @@ jobs:
         run: |
           name="skyward-$VERSION-$DEVICE-$STOCK"
           mkdir out
+          # The C++ runtime the service loads, without the symbols it does
+          # not need at run time.
+          ndk="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          "$ndk/bin/llvm-strip" -o "$RUNNER_TEMP/libc++_shared.so" \
+            "$ndk/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
           target/release/skyward-pack recovery --stock "stock/$DEVICE/recovery.img" \
             --binary target/aarch64-linux-android/release/skyward \
             --system-init target/system-init/aarch64-linux-android/release/system-init \
+            --cxx "$RUNNER_TEMP/libc++_shared.so" \
             --config "devices/$DEVICE.toml" --font resources/fonts/MiSansVF.ttf \
             --mono resources/fonts/KirkMono-Regular.ttf --mono-license resources/fonts/KirkMono-OFL.txt \
             --out "out/$name.img"

@@ -17,6 +17,9 @@ pub mod ramdisk {
     pub const MONO_LICENSE: &str = "skyward/KirkMono-OFL.txt";
     /// The recovery service binary init starts.
     pub const RECOVERY: &str = "system/bin/recovery";
+    /// The C++ runtime the browser engine is built against, which the
+    /// service loads beside the recovery's own libraries.
+    pub const CXX: &str = "system/lib64/libc++_shared.so";
     /// The first program of a system installed beside the installed one,
     /// which Skyward puts in that system's init_boot image: linked
     /// statically, since it runs before any system's libraries are there.

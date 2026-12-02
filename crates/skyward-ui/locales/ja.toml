@@ -587,6 +587,7 @@ restore = "復元"
 mount = "マウント"
 wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
+browser = "ブラウザ"
 filesystems = "ファイルシステム"
 
 [home]
@@ -1427,3 +1428,15 @@ installed = "モジュールをインストールしました"
 failed = "モジュールをインストールできませんでした"
 [root_modules.count]
 other = "{n} 個のモジュール"
+
+[browser]
+address = "検索またはアドレスを入力"
+go = "開く"
+loading = "読み込み中…"
+empty = "アドレスを入力してページを開きます。ページは JavaScript なしで表示されます。"
+no_script = "ページは JavaScript なしで表示されます。"
+try_again = "別のアドレスを試してください。"
+failed = "ページを開けませんでした: {why}"
+why_bad_address = "アドレスを開けません"
+why_status = "サーバーが {code} を返しました"
+why_empty = "ページは空でした"

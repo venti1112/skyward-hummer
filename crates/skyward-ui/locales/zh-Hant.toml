@@ -587,6 +587,7 @@ restore = "還原"
 mount = "掛載"
 wipe = "清除資料"
 relabel = "修復 SELinux 上下文"
+browser = "瀏覽器"
 filesystems = "檔案系統"
 
 [home]
@@ -1427,3 +1428,15 @@ installed = "模組已安裝"
 failed = "模組未能安裝"
 [root_modules.count]
 other = "{n} 個模組"
+
+[browser]
+address = "搜尋或輸入網址"
+go = "前往"
+loading = "正在載入…"
+empty = "輸入網址以開啟頁面。頁面不執行 JavaScript。"
+no_script = "頁面不執行 JavaScript。"
+try_again = "試試別的網址。"
+failed = "無法開啟頁面：{why}"
+why_bad_address = "無法開啟這個網址"
+why_status = "伺服器傳回了 {code}"
+why_empty = "頁面是空的"

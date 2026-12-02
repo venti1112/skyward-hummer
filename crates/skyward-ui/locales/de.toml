@@ -592,6 +592,7 @@ restore = "Wiederherstellen"
 mount = "Einhängen"
 wipe = "Daten löschen"
 relabel = "SELinux-Kontexte reparieren"
+browser = "Browser"
 filesystems = "Dateisysteme"
 
 [home]
@@ -1435,3 +1436,15 @@ failed = "Das Modul ließ sich nicht installieren"
 [root_modules.count]
 one = "{n} Modul"
 other = "{n} Module"
+
+[browser]
+address = "Suchen oder Adresse eingeben"
+go = "Öffnen"
+loading = "Wird geladen…"
+empty = "Gib eine Adresse ein, um eine Seite zu öffnen. Seiten werden ohne JavaScript angezeigt."
+no_script = "Seiten werden ohne JavaScript angezeigt."
+try_again = "Versuche eine andere Adresse."
+failed = "Seite konnte nicht geöffnet werden: {why}"
+why_bad_address = "die Adresse lässt sich nicht öffnen"
+why_status = "der Server antwortete {code}"
+why_empty = "die Seite war leer"

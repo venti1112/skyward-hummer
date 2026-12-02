@@ -41,6 +41,9 @@ pub struct Frame {
     /// rows: a drag on it scrolls through what it holds, rather than moving
     /// the page.
     pub scrollback: Option<(Rect, f32)>,
+    /// The browser's page: a drag on it scrolls the page under it, and a
+    /// tap opens the link it lies on.
+    pub web: Option<Rect>,
     /// A strip held at the bottom of the screen over the page; the page
     /// scrolls far enough for nothing to stay under it.
     pub dock: Option<Dock>,
@@ -207,6 +210,7 @@ impl Frame {
             pinned: None,
             fold: None,
             scrollback: None,
+            web: None,
             dock: None,
             caret: None,
             button: None,

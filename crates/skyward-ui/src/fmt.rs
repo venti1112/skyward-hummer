@@ -883,6 +883,17 @@ pub fn erase_request_refusal(l: Lang, r: &Refusal, codename: &str) -> String {
 
 /// What went wrong installing a package from `source`, and the details
 /// behind it when there are any.
+/// Why the browser could not open a page, as the page tells it.
+pub fn web_failure(l: Lang, why: &skyward_net::web::Failure) -> String {
+    let reason = match why {
+        skyward_net::web::Failure::BadAddress => l.pick(texts::browser::WHY_BAD_ADDRESS).to_string(),
+        skyward_net::web::Failure::Unreachable(why) => why.clone(),
+        skyward_net::web::Failure::Status(code) => texts::browser::why_status(l, code),
+        skyward_net::web::Failure::Empty => l.pick(texts::browser::WHY_EMPTY).to_string(),
+    };
+    texts::browser::failed(l, reason)
+}
+
 pub fn failure(l: Lang, f: &Failure, source: Source) -> (String, Option<String>) {
     use texts::install::failed;
     let said = |text: Text| l.pick(text).to_string();

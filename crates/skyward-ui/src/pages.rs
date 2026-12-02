@@ -1,5 +1,5 @@
 use crate::app::{
-    Action, BackupAt, BackupEnd, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
+    Action, BackupAt, BackupEnd, BackupJob, Browser, BrowserStatus, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keys, Pick, Place, Region, Rows,
     ModuleStage, Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink,
     Wanted, Wipe,
@@ -12,6 +12,7 @@ use crate::files;
 use crate::fmt::{self, Verb};
 use crate::font::Fonts;
 use crate::geom::Rect;
+use crate::html;
 use crate::lang::{same, Lang, Text};
 use crate::search;
 use crate::term::{self, Term};
@@ -48,6 +49,8 @@ pub struct Ctx<'a> {
     pub state: &'a State,
     /// The shell the terminal page shows, once one has started.
     pub term: Option<&'a Term>,
+    /// The browser's page, while the browser shows one.
+    pub html: Option<&'a html::Page>,
     /// The part of the page to draw; all of it if none is given. The page
     /// is laid out whole either way.
     pub band: Option<Band>,
@@ -86,6 +89,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Permissions => permissions(cx),
         Screen::Editor => editor(cx),
         Screen::Terminal => terminal(cx),
+        Screen::Browser => browser(cx),
         Screen::Modules => modules(cx),
         Screen::Module => module(cx),
         Screen::ModuleInstall => module_install(cx),
@@ -280,6 +284,7 @@ pub fn home(cx: &Ctx) -> Frame {
         modules = modules.trail(Trail::Value(value));
     }
     let tools = widgets::list(&mut c, t, f, y, &[
+        Row::new(l.pick(texts::page::BROWSER)).icon(BLUE, Icon::Globe),
         Row::new(l.pick(texts::page::INSTALL)).icon(GREEN, Icon::Install),
         Row::new(l.pick(texts::page::BACKUP)).icon(BLUE, Icon::Backup),
         modules,
@@ -288,6 +293,7 @@ pub fn home(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::page::DECRYPT)).icon(BLUE, Icon::Lock).trail(Trail::Value(fmt::data(l, &cx.state.data))),
     ]);
     out.extend(hits(&tools.rows, &[
+        Action::Open(Screen::Browser),
         Action::Open(Screen::Install),
         Action::Open(Screen::Backup),
         Action::Open(Screen::Modules),
@@ -3211,6 +3217,145 @@ pub fn terminal(cx: &Ctx) -> Frame {
     let keys = term::keys(&mut c, t, f, &l, &term::TERM_KEYS, held);
     out.extend(keys.into_iter().map(|(rect, key)| Hit { rect, action: Action::TermKey(key) }));
     Frame { scrollback: Some((l.card, l.pitch)), ..Frame::new(t, c, out, s.lang.pick(texts::page::TERMINAL), top) }
+}
+
+/// Where the browser shows the page itself: under the address bar and its
+/// buttons, and above the keyboard while an address is typed.
+pub fn browser_viewport(t: &Theme, editing: bool) -> Rect {
+    let m = &t.m;
+    let top = m.content_top + m.search_h + m.dp(10.0);
+    let bottom = if editing { m.h as f32 - widgets::keyboard_height(t) - m.dp(8.0) } else { m.h as f32 - m.margin };
+    Rect::new(m.margin, top, m.w as f32 - m.margin * 2.0, (bottom - top).max(m.dp(72.0)))
+}
+
+/// The browser: back, forward and reload, the address in a field, the page
+/// opened under them, and the keyboard while an address is typed.
+pub fn browser(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let mut c = page(cx);
+    let mut out = Vec::new();
+    // The page's own title where the pages put theirs, and the address bar
+    // under it.
+    let heading = if no_title(&s.browser) { l.pick(texts::page::BROWSER).to_string() } else { s.browser.title.clone() };
+    c.text_top(&f.title, &heading, m.title_x, m.title_top, m.title_px, t.pal.text, Some(m.w as f32 - m.title_x * 2.0));
+    let top = m.content_top;
+    let vp = browser_viewport(t, s.browser.editing);
+    let size = m.search_h;
+    let gap = m.dp(8.0);
+    let bw = size * 0.8;
+    let cy = top + size / 2.0;
+    let b = &s.browser;
+    let back = Rect::new(m.margin, top, bw, size);
+    let forward = Rect::new(m.margin + (bw + gap), top, bw, size);
+    let reload = Rect::new(m.margin + (bw + gap) * 2.0, top, bw, size);
+    browser_arrow(&mut c, t, back, false, b.can_back());
+    browser_arrow(&mut c, t, forward, true, b.can_forward());
+    browser_reload(&mut c, t, reload, !b.url.is_empty());
+    let field_x = m.margin + (bw + gap) * 3.0;
+    let field_w = m.w as f32 - m.margin - field_x;
+    let field = widgets::search_field(&mut c, t, f, field_x, field_w, cy, &b.address, l.pick(texts::browser::ADDRESS));
+    out.push(Hit { rect: field.field, action: Action::BrowserEdit });
+    out.push(Hit { rect: back, action: Action::BrowserBack });
+    out.push(Hit { rect: forward, action: Action::BrowserForward });
+    out.push(Hit { rect: reload, action: Action::BrowserReload });
+    if let Some(rect) = field.clear {
+        out.push(Hit { rect, action: Action::BrowserClear });
+    }
+    // The page itself, in a card under the address bar.
+    c.fill_round_rect(vp.x, vp.y, vp.w, vp.h, m.card_radius, t.pal.card);
+    let after = vp.y + m.dp(20.0);
+    match (&b.status, cx.html) {
+        (BrowserStatus::Ready, Some(page)) => page.draw(&mut c, vp, b.scroll),
+        (BrowserStatus::Loading, _) => {
+            c.text_center_in(&f.heading, l.pick(texts::browser::LOADING), vp.x + vp.w / 2.0, after + m.sub_pitch, m.row_title_px, t.pal.subtitle, vp.w - m.dp(48.0));
+        }
+        (BrowserStatus::Failed(why), _) => {
+            let why = fmt::web_failure(l, why);
+            c.text_center_in(&f.heading, &why, vp.x + vp.w / 2.0, after + m.sub_pitch, m.row_title_px, t.pal.danger, vp.w - m.dp(48.0));
+            let again = l.pick(texts::browser::TRY_AGAIN);
+            c.text_center_in(&f.value, again, vp.x + vp.w / 2.0, after + m.sub_pitch * 3.0, m.sub_px, t.pal.subtitle, vp.w - m.dp(48.0));
+        }
+        _ => {
+            c.text_center_in(&f.heading, l.pick(texts::browser::EMPTY), vp.x + vp.w / 2.0, after + m.sub_pitch, m.row_title_px, t.pal.subtitle, vp.w - m.dp(48.0));
+            let note = l.pick(texts::browser::NO_SCRIPT);
+            c.text_center_in(&f.value, note, vp.x + vp.w / 2.0, after + m.sub_pitch * 3.0, m.sub_px, t.pal.placeholder, vp.w - m.dp(48.0));
+        }
+    }
+    // The card's corners round the page off, over the page's own colour.
+    browser_corners(&mut c, vp, m.card_radius, t.pal.bg);
+    if b.editing {
+        keyboard_hits(&mut c, t, f, s, l.pick(texts::browser::GO), &mut out);
+    }
+    Frame {
+        back: true,
+        header: false,
+        web: Some(vp),
+        caret: b.editing.then_some(field.caret),
+        ..Frame::new(t, c, out, l.pick(texts::page::BROWSER), 0.0)
+    }
+}
+
+/// Paint what lies outside the page card's rounded corners in the page's
+/// own colour, which the page drawn inside it cannot know.
+fn browser_corners(c: &mut Canvas, r: Rect, radius: f32, color: Rgba) {
+    let radius = radius.min(r.w / 2.0).min(r.h / 2.0);
+    if radius <= 0.0 {
+        return;
+    }
+    let corners = [
+        (r.x, r.y, radius, radius),
+        (r.x + r.w - radius, r.y, 0.0, radius),
+        (r.x, r.y + r.h - radius, radius, 0.0),
+        (r.x + r.w - radius, r.y + r.h - radius, 0.0, 0.0),
+    ];
+    for (x0, y0, cx, cy) in corners {
+        let steps = radius.ceil() as u32;
+        for py in 0..steps {
+            for px in 0..steps {
+                let (x, y) = (px as f32 + 0.5, py as f32 + 0.5);
+                let d = (x - cx).hypot(y - cy);
+                let cover = (d - radius + 0.5).clamp(0.0, 1.0);
+                if cover > 0.0 {
+                    c.blend((x0 + px as f32) as i32, (y0 + py as f32) as i32, color, cover);
+                }
+            }
+        }
+    }
+}
+
+/// Whether the browser has no page title to show, so the page's name stands
+/// where the title would.
+fn no_title(b: &Browser) -> bool {
+    b.title.is_empty()
+}
+
+/// A back or forward chevron on a chip, `forward` mirrored, and lit as much
+/// as it can be used.
+fn browser_arrow(c: &mut Canvas, t: &Theme, rect: Rect, forward: bool, on: bool) {
+    let m = &t.m;
+    c.fill_round_rect(rect.x, rect.y, rect.w, rect.h, rect.h / 2.0, t.pal.search);
+    let ink = if on { t.pal.text } else { t.pal.placeholder };
+    let (cx, cy) = rect.centre();
+    let (w, h) = (rect.w * 0.16, rect.h * 0.16);
+    let dir = if forward { 1.0 } else { -1.0 };
+    let tip = cx + dir * w;
+    let tail = cx - dir * w;
+    c.line(tail, cy - h, tip, cy, m.stroke, ink);
+    c.line(tail, cy + h, tip, cy, m.stroke, ink);
+}
+
+/// The reload sign on a chip: a ring open at the top right, an arrowhead
+/// where it opens.
+fn browser_reload(c: &mut Canvas, t: &Theme, rect: Rect, on: bool) {
+    let m = &t.m;
+    c.fill_round_rect(rect.x, rect.y, rect.w, rect.h, rect.h / 2.0, t.pal.search);
+    let ink = if on { t.pal.text } else { t.pal.placeholder };
+    let (cx, cy) = rect.centre();
+    let r = rect.h * 0.22;
+    c.stroke_arc(cx, cy, r, -1.1, 4.9, m.stroke, ink);
+    let (ax, ay) = (cx + r * 0.55, cy - r * 0.85);
+    c.fill_convex(&[(ax - r * 0.5, ay - r * 0.2), (ax + r * 0.5, ay - r * 0.2), (ax, ay + r * 0.5)], ink);
 }
 
 /// A text file being edited: where it is, its lines wrapped on a card, the

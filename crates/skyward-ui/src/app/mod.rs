@@ -10,6 +10,7 @@ use crate::files::{self, FileType};
 use crate::fling::{Fling, Tracker};
 use crate::fmt;
 use crate::focus::{self, Group, Spot, Stop};
+use crate::html;
 use crate::font::Fonts;
 use crate::geom::Rect;
 use crate::glow::{self, GlowClock};
@@ -36,6 +37,7 @@ use skyward_vab::{BootSlots, Hold, Slot, SnapshotState, Standing};
 
 mod act;
 mod backup;
+mod browser;
 mod decrypt;
 mod draw;
 mod entry;
@@ -64,6 +66,7 @@ mod wipe;
 mod wlan;
 
 pub use backup::*;
+pub use browser::*;
 pub use decrypt::*;
 pub use entry::*;
 pub use filesystem::*;
@@ -191,6 +194,8 @@ pub enum Screen {
     Clash,
     /// Copying, moving or deleting under way, and how it ended.
     FileJob,
+    /// The browser: its address bar, and the page opened under it.
+    Browser,
     /// The WLAN switch, the network chosen and how joining it goes, and
     /// the networks in range.
     Wlan,
@@ -249,6 +254,16 @@ pub enum Confirm {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     Open(Screen),
+    /// Type in the browser's address bar.
+    BrowserEdit,
+    /// Open the address typed.
+    BrowserGo,
+    /// Go back or forward through the pages the browser has shown.
+    BrowserBack,
+    BrowserForward,
+    BrowserReload,
+    /// Clear the address typed.
+    BrowserClear,
     /// Leave the decrypt page for the page it was opened from; the page
     /// the recovery started on, for the home page without keeping it
     /// behind.
@@ -508,6 +523,10 @@ pub enum Effect {
     Mount(String),
     /// Unmount the slot's partition with this base name.
     Unmount(String),
+    /// Fetch a page for the browser, with the stylesheets and images it
+    /// names, telling what came with [`App::browser_loaded`] or why nothing
+    /// did with [`App::browser_failed`].
+    BrowserFetch(String),
     /// List the folder at this path for the file manager.
     ReadDir(String),
     /// List the folder at this path from the top of a place, to choose a
@@ -679,6 +698,9 @@ enum Drag {
     /// Scrolling a terminal's screen back through what the shell wrote, or
     /// the editor's text, `carry` being the part of a row not yet scrolled.
     History { last: f32, carry: f32, pitch: f32 },
+    /// Dragging the browser's page under the finger, from where it came
+    /// down at (`x0`, `y0`); one lifted without moving is a tap on a link.
+    Web { last: f32, x0: f32, y0: f32, moved: bool },
     Pattern,
     /// A finger that landed just after the panel lit; nothing it does
     /// counts until it lifts.
@@ -1202,6 +1224,12 @@ pub struct App {
     /// The terminal page's shell, from when it is first opened; it goes on
     /// while other pages show.
     term: Option<Term>,
+    /// The browser's page, laid out, from when its HTML and what it names
+    /// have been fetched.
+    html: Option<html::Page>,
+    /// What came for the browser's page, to be laid out with the typefaces
+    /// on the next frame.
+    source: Option<skyward_net::web::Source>,
     display_on: bool,
     /// When the screen was last touched or a key pressed; set on the first
     /// tick, so the time before the UI started does not count.
@@ -1301,6 +1329,8 @@ impl App {
             snap: false,
             glow: None,
             term: None,
+            html: None,
+            source: None,
             display_on: true,
             active: None,
             woke_at: None,

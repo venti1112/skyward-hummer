@@ -75,7 +75,42 @@ const FORMS: [(&str, PluralCategory); 6] = [
     ("other", PluralCategory::Other),
 ];
 
+/// Build litehtml and the C++ shim that answers its container through the
+/// C ABI in `src/html/shim.h`, with gumbo its HTML parser, as C.
+fn build_html() {
+    let root = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../third_party/litehtml");
+    println!("cargo:rerun-if-changed={}", root.display());
+    println!("cargo:rerun-if-changed=src/html/shim.cpp");
+    println!("cargo:rerun-if-changed=src/html/shim.h");
+    let gumbo = root.join("src/gumbo/src");
+    let mut parser = cc::Build::new();
+    parser.include(&gumbo).warnings(false);
+    for entry in fs::read_dir(&gumbo).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "c") {
+            parser.file(path);
+        }
+    }
+    parser.compile("gumbo");
+    let mut html = cc::Build::new();
+    html.cpp(true)
+        .std("c++17")
+        .warnings(false)
+        .include(root.join("include"))
+        .include(root.join("include/litehtml"))
+        .include(&gumbo)
+        .file("src/html/shim.cpp");
+    for entry in fs::read_dir(root.join("src")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "cpp") {
+            html.file(path);
+        }
+    }
+    html.compile("skyward_html");
+}
+
 fn main() {
+    build_html();
     let folder = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("locales");
     println!("cargo:rerun-if-changed={}", folder.display());
     let known: BTreeSet<String> = LANGUAGES.iter().map(|l| format!("{}.toml", l.tag)).collect();

@@ -32,6 +32,7 @@ use skyward_block::usb::{self, Drive};
 use skyward_net::download::{self, Failure};
 use skyward_net::http::Servers;
 use skyward_net::release::{Installed, Release, Unanswered};
+use skyward_net::web;
 use skyward_net::wlan::{Power as WlanPower, Stage as Joining, Wlan};
 use crate::wifi;
 use skyward_sys::sleep::{Sleeper, Slept};
@@ -1260,6 +1261,11 @@ struct Pages<'a> {
     /// Asking the update server, and downloading the full package.
     checker: Option<updates::Worker>,
     downloader: Option<updates::Worker>,
+    /// Fetching the browser's page, and what it names.
+    browser: Option<skyward_sys::worker::Worker<std::result::Result<web::Source, web::Failure>>>,
+    /// Fetches the browser left behind: their threads end on their own, and
+    /// then they are let go.
+    browser_left: Vec<skyward_sys::worker::Worker<std::result::Result<web::Source, web::Failure>>>,
     /// Asking GitHub for Skyward's newest release, and updating to it.
     skyward_checker: Option<updates::Worker>,
     skyward_updater: Option<updates::Worker>,
@@ -1491,6 +1497,8 @@ impl<'a> Pages<'a> {
             downloader: None,
             skyward_checker: None,
             skyward_updater: None,
+            browser: None,
+            browser_left: Vec::new(),
             shell: None,
             plugged: None,
             seen: None,
@@ -1684,6 +1692,7 @@ impl<'a> Pages<'a> {
         self.keep_settings(now)?;
         self.updates_told(now)?;
         self.skyward_told(now)?;
+        self.browser_told()?;
         self.decrypt_told(now)?;
         self.shell_told()?;
         self.take_in(drive_told, now)?;
@@ -1880,6 +1889,9 @@ impl<'a> Pages<'a> {
         if let Some(u) = &self.skyward_updater {
             fds.push(u.fd());
         }
+        if let Some(b) = &self.browser {
+            fds.push(b.fd());
+        }
         if let Some(s) = &self.systems_worker {
             fds.push(s.fd());
         }
@@ -1910,6 +1922,7 @@ impl<'a> Pages<'a> {
             || self.downloader.is_some()
             || self.skyward_checker.is_some()
             || self.skyward_updater.is_some()
+            || self.browser.is_some()
             || systems_busy;
         let joining = self.app.state.wlan.as_ref().and_then(|w| w.joined.as_ref()).is_some_and(|j| matches!(j.stage, Joining::Joining | Joining::Addressing));
         let running = match &self.shell {
@@ -2672,6 +2685,7 @@ impl Pages<'_> {
             Effect::Wipe(chosen) => self.wipe(chosen, now)?,
             Effect::Install => self.installer.as_ref().context("no installer holds an update")?.install(),
             Effect::StartShell(folder) => self.start_shell(&folder, now)?,
+            Effect::BrowserFetch(url) => self.fetch_page(url)?,
             // A shell that will not take keys is the page's to report; the
             // recovery carries on.
             Effect::TermInput(bytes) => {
@@ -2992,6 +3006,44 @@ impl Pages<'_> {
 
     /// Start the terminal's shell in `folder`. A shell that will not start
     /// is the page's to report; the recovery carries on.
+    /// Fetch `url` for the browser on a thread of its own: the page and
+    /// what it names come back as one event.
+    fn fetch_page(&mut self, url: String) -> Result<()> {
+        if let Some(left) = self.browser.take() {
+            self.browser_left.push(left);
+        }
+        let servers = self.servers.clone();
+        match skyward_sys::worker::Worker::start("browser", move |tell| {
+            let _ = tell.tell(web::fetch(servers, &url));
+        }) {
+            Ok(worker) => self.browser = Some(worker),
+            Err(e) => self.app.browser_failed(web::Failure::Unreachable(format!("{e:#}"))),
+        }
+        Ok(())
+    }
+
+    /// What fetching the browser's page told: the page laid out, or why
+    /// nothing came.
+    fn browser_told(&mut self) -> Result<()> {
+        let events = self.browser.as_ref().map(skyward_sys::worker::Worker::events).unwrap_or_default();
+        let mut done = false;
+        for ev in events {
+            match ev {
+                Ok(source) => self.app.browser_loaded(source),
+                Err(why) => {
+                    skyward_sys::kmsg(&format!("the browser could not open a page: {why}"))?;
+                    self.app.browser_failed(why);
+                }
+            }
+            done = true;
+        }
+        if done {
+            self.browser = None;
+        }
+        self.browser_left.retain(|w| !w.ended());
+        Ok(())
+    }
+
     fn start_shell(&mut self, folder: &str, now: u64) -> Result<()> {
         ensure!(self.shell.is_none(), "a shell runs already");
         let (rows, cols) = self.app.term_size(&self.fonts);

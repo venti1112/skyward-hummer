@@ -592,6 +592,7 @@ restore = "Khôi phục"
 mount = "Gắn kết"
 wipe = "Xóa dữ liệu"
 relabel = "Sửa ngữ cảnh SELinux"
+browser = "Trình duyệt"
 filesystems = "Hệ thống tệp"
 
 [home]
@@ -1435,3 +1436,15 @@ failed = "Không cài được mô-đun"
 [root_modules.count]
 one = "{n} mô-đun"
 other = "{n} mô-đun"
+
+[browser]
+address = "Tìm kiếm hoặc nhập địa chỉ"
+go = "Đi"
+loading = "Đang tải…"
+empty = "Nhập địa chỉ để mở trang. Trang được hiển thị không có JavaScript."
+no_script = "Trang được hiển thị không có JavaScript."
+try_again = "Hãy thử địa chỉ khác."
+failed = "Không mở được trang: {why}"
+why_bad_address = "không mở được địa chỉ"
+why_status = "máy chủ trả lời {code}"
+why_empty = "trang trống"
