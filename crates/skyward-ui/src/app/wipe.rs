@@ -7,6 +7,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wipe {
     All,
+    /// Everything a factory reset erases but the files users share.
+    AllKeepingMedia,
     /// Each app's own data, for every user.
     AppData,
     /// The files users share between apps.
@@ -24,14 +26,26 @@ pub enum Wipe {
 }
 
 /// What the wipe page offers, in the order it lists them.
-pub const WIPES: [Wipe; 9] =
-    [Wipe::All, Wipe::AppData, Wipe::Media, Wipe::AppCaches, Wipe::SystemCaches, Wipe::Art, Wipe::Logs, Wipe::Updates, Wipe::Cache];
+pub const WIPES: [Wipe; 10] = [
+    Wipe::All,
+    Wipe::AllKeepingMedia,
+    Wipe::AppData,
+    Wipe::Media,
+    Wipe::AppCaches,
+    Wipe::SystemCaches,
+    Wipe::Art,
+    Wipe::Logs,
+    Wipe::Updates,
+    Wipe::Cache,
+];
 
 /// A part of the phone that erasing goes through, in the order it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
     /// The data partition, whole.
     Data,
+    /// The data partition's contents but the files users share, which stay.
+    DataKeepingMedia,
     Cache,
     /// /metadata, which holds the key the data partition is opened with.
     Metadata,
@@ -197,6 +211,9 @@ mod tests {
         assert_eq!(swipe(&mut app, &f, &i, Confirm::Wipe), vec![Effect::Wipe(parts)], "in the order listed");
         tap(&mut app, &f, &i, Action::WipeItem(Wipe::All));
         assert_eq!(chosen(&app), [Wipe::All], "everything takes the parts in");
+        tap(&mut app, &f, &i, Action::WipeItem(Wipe::AllKeepingMedia));
+        assert_eq!(chosen(&app), [Wipe::AllKeepingMedia], "everything but internal storage takes everything out");
+        assert_eq!(swipe(&mut app, &f, &i, Confirm::Wipe), vec![Effect::Wipe(vec![Wipe::AllKeepingMedia])]);
         tap(&mut app, &f, &i, Action::WipeItem(Wipe::Art));
         assert_eq!(chosen(&app), [Wipe::Art], "a part on its own leaves everything out");
         assert_eq!(swipe(&mut app, &f, &i, Confirm::Wipe), vec![Effect::Wipe(vec![Wipe::Art])]);

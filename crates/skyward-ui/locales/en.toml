@@ -974,6 +974,7 @@ incomplete = "Wipe incomplete"
 keep_power = "Don't power off until it's wiped."
 reset = "Factory reset"
 all = "All data"
+keep_media = "Keep internal storage"
 # All that the cache partition holds.
 everything = "Everything"
 stays = "The system and installed updates stay. The phone has to be set up again afterwards."
@@ -983,6 +984,8 @@ note = "Wiping app data or app caches needs the data partition decrypted first. 
 [wipe.what]
 app_data = "/data/data, /data/user, /data/user_de, and Android/data and Android/media in internal storage. Apps go back to how they were first installed"
 media = "/data/media: the photos, videos and files in /sdcard"
+keep_media = "Empties the data partition, apps, accounts and settings included, but leaves the photos, videos and files in internal storage, and formats the cache partition"
+keep_media_no_cache = "Empties the data partition, apps, accounts and settings included, but leaves the photos, videos and files in internal storage"
 app_caches = "cache and code_cache in each app's data, and cache in Android/data. Apps make them again as they need them"
 system_caches = "/data/system/package_cache, /data/resource-cache and /data/cache, made again at the next start"
 art = "/data/dalvik-cache, /data/misc/apexdata/com.android.art/dalvik-cache and /data/ota, compiled again at the next start, which then takes longer"

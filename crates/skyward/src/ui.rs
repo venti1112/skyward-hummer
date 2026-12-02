@@ -623,6 +623,7 @@ fn ownership(into: &Path) -> Result<Ownership> {
 fn part(step: Step) -> Part {
     match step {
         Step::Data => Part::Data,
+        Step::DataKeepingMedia => Part::DataKeepingMedia,
         Step::Cache => Part::Cache,
         Step::Metadata => Part::Metadata,
         Step::AppData => Part::AppData,
@@ -647,7 +648,7 @@ fn step(choice: Wipe) -> Step {
         Wipe::Cache => Step::Cache,
         Wipe::Logs => Step::Logs,
         Wipe::Updates => Step::Updates,
-        Wipe::All => unreachable!("everything is a factory reset, not a part of one"),
+        Wipe::All | Wipe::AllKeepingMedia => unreachable!("everything is a factory reset, not a part of one"),
     }
 }
 
@@ -2980,6 +2981,15 @@ impl Pages<'_> {
         self.erase_leaves = false;
         if chosen.contains(&Wipe::All) {
             self.eraser = Some(factory_reset(&mut self.app, false, false, None)?);
+        } else if chosen.contains(&Wipe::AllKeepingMedia) {
+            // A data wipe that keeps the files users share: the partition's
+            // contents go, but /sdcard's stay, and so does the cache
+            // partition's log folder while it is made afresh.
+            let mut steps = vec![Step::DataKeepingMedia];
+            if self.app.state.cache_partition {
+                steps.push(Step::Cache);
+            }
+            self.eraser = Some(parts_wipe(&mut self.app, steps, &self.cfg.wipe.logs, false, None)?);
         } else if chosen.iter().any(|&w| w != Wipe::Cache) && self.app.state.data == Data::Erased {
             self.app.erase_started(false, false, Vec::new());
             self.app.erase_ended(Err(EraseStop::Erased), now);

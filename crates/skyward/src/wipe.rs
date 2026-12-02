@@ -8,6 +8,7 @@ use skyward_crypto::data::{self, Opening};
 use skyward_sys::bcb;
 use skyward_sys::worker::Worker;
 use skyward_vab::Hold;
+use std::collections::BTreeSet;
 use std::ffi::CString;
 use std::fs;
 use std::os::fd::RawFd;
@@ -96,6 +97,8 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Data,
+    /// The data partition's contents but the files users share.
+    DataKeepingMedia,
     Cache,
     /// /metadata, which holds the key the data partition is opened with.
     Metadata,
@@ -304,6 +307,7 @@ impl Parts {
         for &step in &self.steps {
             tell(Event::At(step));
             let erased = match step {
+                Step::DataKeepingMedia => keep_media(tell),
                 Step::AppData => users.app_data().and_then(|(paths, folders)| {
                     clear(&paths, tell)?;
                     forget_cache_inodes(&folders)
@@ -584,6 +588,77 @@ fn shared_storage(root: &Path) -> Result<Vec<PathBuf>> {
         }
     }
     Ok(out)
+}
+
+/// What wiping the data partition but the files users share keeps beyond
+/// them: the keys they are read with and the credentials that lead to
+/// them, the record of the storage the phone adopted, and the folders the
+/// system makes again as it starts.
+const KEEP_MEDIA: [&str; 14] = [
+    data::SHARED_STORAGE,
+    "/data/convert_fbe",
+    "/data/unencrypted",
+    "/data/misc/vold",
+    "/data/misc/gatekeeper",
+    "/data/misc/keystore",
+    "/data/drm/kek.dat",
+    "/data/per_boot",
+    "/data/gsi",
+    "/data/system/gatekeeper.password.key",
+    "/data/system/gatekeeper.pattern.key",
+    "/data/system/locksettings.db",
+    "/data/system/locksettings.db-wal",
+    "/data/system/storage.xml",
+];
+
+/// The paths such a wipe leaves: what it keeps for the files users share,
+/// and each user's own credentials.
+fn kept() -> Result<Vec<PathBuf>> {
+    let mut kept: Vec<PathBuf> = KEEP_MEDIA.iter().map(PathBuf::from).collect();
+    let mut users: BTreeSet<u32> = BTreeSet::new();
+    for root in ["/data/system/users", "/data/system_de"] {
+        for entry in contents(Path::new(root))? {
+            if let Some(user) = entry.file_name().and_then(|n| n.to_str()).and_then(|n| n.parse::<u32>().ok()) {
+                users.insert(user);
+            }
+        }
+    }
+    for user in users {
+        kept.push(Path::new("/data/system_de").join(user.to_string()).join("spblob"));
+        let at = Path::new("/data/system/users").join(user.to_string());
+        kept.push(at.join("gatekeeper.password.key"));
+        kept.push(at.join("gatekeeper.pattern.key"));
+        if user != 0 {
+            kept.push(at.join("locksettings.db"));
+            kept.push(at.join("locksettings.db-wal"));
+        }
+    }
+    Ok(kept)
+}
+
+/// Wipe the data partition but the files users share: everything in it
+/// goes but those, which stay at /sdcard, and what they are read with, so
+/// that what stays readable stays so.
+fn keep_media(tell: &mut dyn FnMut(Event)) -> Result<()> {
+    let kept = kept()?;
+    let mut paths = Vec::new();
+    gather_but(Path::new(DATA), &kept, &mut paths)?;
+    clear(&paths, tell)
+}
+
+/// Gather what deletes everything under `folder` but `kept`, descending
+/// into the folders that hold one.
+fn gather_but(folder: &Path, kept: &[PathBuf], out: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in contents(folder)? {
+        if kept.contains(&entry) {
+            continue;
+        }
+        match kept.iter().any(|k| k.starts_with(&entry)) {
+            true => gather_but(&entry, kept, out)?,
+            false => out.push(entry),
+        }
+    }
+    Ok(())
 }
 
 /// Delete `paths`, folders with all they hold, telling `tell` how many
@@ -1087,5 +1162,58 @@ mod tests {
         let cache = cache_with_logs("cache-f2fs");
         remake_cache(&cache.entry, "f2fs").unwrap();
         cache.holds_the_logs_alone("f2fs");
+    }
+
+    #[test]
+    fn on_the_phone_the_data_partition_goes_but_the_files_users_share_and_their_keys_stay() {
+        let root = std::env::temp_dir().join(format!("skyward-keep-media-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let at = |p: &str| root.join(p);
+        let kept = [
+            at("media"),
+            at("misc/vold"),
+            at("unencrypted"),
+            at("system/storage.xml"),
+            at("system/users/0/gatekeeper.password.key"),
+            at("system/users/0/gatekeeper.pattern.key"),
+        ];
+        for folder in ["media/0/DCIM", "misc/vold/user_keys/ce/0/current", "unencrypted/key", "system/users/0", "system", "data/com.example"] {
+            fs::create_dir_all(at(folder)).unwrap();
+        }
+        for file in [
+            "media/0/DCIM/photo.jpg",
+            "media/0/Download/rescue.zip",
+            "misc/vold/user_keys/ce/0/current/key",
+            "unencrypted/key/version",
+            "system/storage.xml",
+            "system/users/0/gatekeeper.password.key",
+            "system/users/0/gatekeeper.pattern.key",
+            "system/users/0/settings_ssaid.xml",
+            "system/packages.xml",
+            "data/com.example/notes.db",
+        ] {
+            fs::write(at(file), b"x").unwrap();
+        }
+        let mut paths = Vec::new();
+        gather_but(&root, &kept, &mut paths).unwrap();
+        for gone in ["system/users/0/settings_ssaid.xml", "system/packages.xml", "data/com.example"] {
+            assert!(paths.contains(&at(gone)), "{} goes", gone);
+        }
+        for staying in [
+            "media/0/DCIM/photo.jpg",
+            "media/0/Download/rescue.zip",
+            "misc/vold/user_keys/ce/0/current/key",
+            "unencrypted/key/version",
+            "system/storage.xml",
+            "system/users/0/gatekeeper.password.key",
+            "system/users/0/gatekeeper.pattern.key",
+        ] {
+            assert!(!paths.iter().any(|p| at(staying).starts_with(p)), "{} stays", staying);
+        }
+        clear(&paths, &mut quiet).unwrap();
+        assert!(at("media/0/Download/rescue.zip").exists(), "the files users share stay");
+        assert!(!at("data/com.example").exists(), "what apps keep goes");
+        assert!(!at("system/users/0/settings_ssaid.xml").exists(), "the users' settings go");
+        fs::remove_dir_all(&root).unwrap();
     }
 }

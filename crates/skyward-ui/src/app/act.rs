@@ -174,18 +174,21 @@ impl App {
                 self.state.reboot = i;
                 self.refresh();
             }
-            // Everything takes in every part, so choosing it leaves the
-            // parts out, and choosing a part on its own leaves it out.
+            // Everything, and everything but the files users share, take in
+            // every part, so choosing either leaves the parts out, and
+            // choosing a part on its own leaves both out.
             Action::WipeItem(item) => {
                 let k = WIPES.iter().position(|&w| w == item).expect("the page offers only what it lists");
+                let whole = |w: Wipe| WIPES.iter().position(|&x| x == w).expect("every whole choice is one of WIPES");
                 let on = !self.state.wipe[k];
                 match (on, item) {
-                    (true, Wipe::All) => {
+                    (true, Wipe::All | Wipe::AllKeepingMedia) => {
                         self.state.wipe = [false; WIPES.len()];
                         self.state.wipe[k] = true;
                     }
                     (true, _) => {
-                        self.state.wipe[0] = false;
+                        self.state.wipe[whole(Wipe::All)] = false;
+                        self.state.wipe[whole(Wipe::AllKeepingMedia)] = false;
                         self.state.wipe[k] = true;
                     }
                     (false, _) => self.state.wipe[k] = false,

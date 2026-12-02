@@ -1473,6 +1473,14 @@ fn wipe_row(w: Wipe, s: &State) -> (&'static str, String) {
     let l = s.lang;
     let (title, what): (Text, String) = match w {
         Wipe::All => (texts::wipe::ALL, factory_reset(s).into()),
+        Wipe::AllKeepingMedia => (
+            texts::wipe::KEEP_MEDIA,
+            l.pick(match s.cache_partition {
+                true => what::KEEP_MEDIA,
+                false => what::KEEP_MEDIA_NO_CACHE,
+            })
+            .into(),
+        ),
         Wipe::AppData => (part::APP_DATA, l.pick(what::APP_DATA).into()),
         Wipe::Media => (part::MEDIA, l.pick(what::MEDIA).into()),
         Wipe::AppCaches => (part::APP_CACHES, l.pick(what::APP_CACHES).into()),
@@ -1499,9 +1507,19 @@ pub fn wipe(cx: &Ctx) -> Frame {
     let top = t.m.content_top;
     let y = widgets::section_first(&mut c, t, f, top, l.pick(texts::wipe::RESET));
     let (name, sub) = wipe_row(Wipe::All, s);
-    let all = widgets::list(&mut c, t, f, y, &[Row::new(name).subtitle(&sub).trail(Trail::Check(chosen(Wipe::All)))]);
-    out.extend(hits(&all.rows, &[Action::WipeItem(Wipe::All)]));
-    let mut y = widgets::footnote(&mut c, t, f, all.bottom, l.pick(texts::wipe::STAYS));
+    let (kept, kept_sub) = wipe_row(Wipe::AllKeepingMedia, s);
+    let reset = widgets::list(
+        &mut c,
+        t,
+        f,
+        y,
+        &[
+            Row::new(name).subtitle(&sub).trail(Trail::Check(chosen(Wipe::All))),
+            Row::new(kept).subtitle(&kept_sub).trail(Trail::Check(chosen(Wipe::AllKeepingMedia))),
+        ],
+    );
+    out.extend(hits(&reset.rows, &[Action::WipeItem(Wipe::All), Action::WipeItem(Wipe::AllKeepingMedia)]));
+    let mut y = widgets::footnote(&mut c, t, f, reset.bottom, l.pick(texts::wipe::STAYS));
     for (title, items) in WIPE_GROUPS {
         let shown: Vec<Wipe> = items.iter().copied().filter(|&w| w != Wipe::Cache || s.cache_partition).collect();
         if shown.is_empty() {

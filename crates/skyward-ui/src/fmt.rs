@@ -359,6 +359,7 @@ pub fn data(l: Lang, d: &Data) -> &'static str {
 pub fn part(l: Lang, p: Part) -> &'static str {
     l.pick(match p {
         Part::Data => texts::wipe::part::DATA,
+        Part::DataKeepingMedia => texts::wipe::part::DATA,
         Part::Cache => texts::wipe::part::CACHE,
         Part::Metadata => texts::wipe::part::METADATA,
         Part::AppData => texts::wipe::part::APP_DATA,
@@ -438,6 +439,7 @@ pub fn erase_stop(l: Lang, s: &EraseStop) -> (String, Option<String>) {
         EraseStop::Failed(p, why) => {
             let what = said(match p {
                 Part::Data => failed::DATA,
+                Part::DataKeepingMedia => failed::DATA,
                 Part::Cache => failed::CACHE,
                 Part::Metadata => failed::METADATA,
                 Part::AppData => failed::APP_DATA,
