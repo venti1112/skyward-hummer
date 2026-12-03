@@ -41,7 +41,7 @@ use skyward_ui::app::{
     App, Asked, BackupAt, BackupEnd, BackupEntry, BackupRefusal, ClashChoice, Data, DownloadEnd, Effect, EraseStop, FileKind, FileOp,
     FileRow, FileTask, FsAction, FsRow, Have, Held, ItemEnd, ItemState, JobEnd, Keys, MountFailure, Part, PartKind, PartStop, Place,
     RenameRefused, Screen, Shot, SkywardEnd, SkywardStage, Target, UsbDrive, UsbLink, Wipe, DATA_OPENING, DATA_PARTITION, DOWNLOADS,
-    INSTALL_UNFINISHED, USB_DRIVE,
+    INSTALL_UNFINISHED, USB_DRIVE, VIRTUAL_SD,
 };
 use skyward_ui::fmt::TimeZone;
 use skyward_ui::settings::Keeper;
@@ -183,8 +183,12 @@ fn normal_max(max: u32) -> Result<u32> {
     Ok((f64::from(max) * f64::from(normal) / f64::from(full)).round() as u32)
 }
 
-/// Leave recovery for the chosen target.
+/// Leave recovery for the chosen target. The virtual SD card is given back
+/// first, so the system that mounts it next finds it as it was left.
 fn power(target: Target) -> Result<()> {
+    if let Err(e) = crate::virtualsd::unmount_card() {
+        skyward_sys::kmsg(&format!("virtual SD card not given back: {e:#}"))?;
+    }
     skyward_sys::power(match target {
         Target::System => Power::System,
         Target::Recovery => Power::Recovery,
@@ -353,6 +357,7 @@ fn in_place(place: Place, path: &str) -> PathBuf {
     let top = match place {
         Place::Storage => Path::new(skyward_crypto::data::SDCARD),
         Place::UsbDrive => Path::new(USB_DRIVE),
+        Place::VirtualSd => Path::new(VIRTUAL_SD),
     };
     if path.is_empty() {
         top.to_path_buf()
@@ -480,9 +485,9 @@ fn held(m: &skyward_backup::Manifest) -> Held {
 
 /// Look for backups in the places asked, the restore page showing what is
 /// found and saying why a place could not be looked in.
-fn find_backups(app: &mut App, storage: bool, usb: bool, now: u64) {
+fn find_backups(app: &mut App, storage: bool, usb: bool, virtual_sd: bool, now: u64) {
     let mut found = Vec::new();
-    for (place, look) in [(Place::Storage, storage), (Place::UsbDrive, usb)] {
+    for (place, look) in [(Place::Storage, storage), (Place::UsbDrive, usb), (Place::VirtualSd, virtual_sd)] {
         if look {
             match backups_at(place) {
                 Ok(mut there) => found.append(&mut there),
@@ -603,9 +608,15 @@ fn clash_rule(choice: ClashChoice) -> skyward_files::Clash {
 /// What a copy or move into the folder `into` gives the entries it makes.
 /// On the data partition each takes the owner, group and label the folder
 /// gives its own, as the system makes them there; in shared storage, the
-/// folder's permissions as well. Elsewhere each keeps what it had.
+/// folder's permissions as well. On the virtual SD card, which both systems
+/// read and write, each takes them as shared storage gives them, whatever
+/// the file it came from had. Elsewhere each keeps what it had.
 fn ownership(into: &Path) -> Result<Ownership> {
     use skyward_crypto::data;
+    let real = fs::canonicalize(into).with_context(|| format!("find {}", into.display()))?;
+    if real.starts_with(VIRTUAL_SD) {
+        return Ok(Ownership::Shared);
+    }
     let at = Path::new(data::MOUNT);
     if !skyward_block::mount::is_mount_point(at)? {
         return Ok(Ownership::Kept);
@@ -614,7 +625,6 @@ fn ownership(into: &Path) -> Result<Ownership> {
     if here.dev() != fs::metadata(at).with_context(|| format!("look at {}", at.display()))?.dev() {
         return Ok(Ownership::Kept);
     }
-    let real = fs::canonicalize(into).with_context(|| format!("find {}", into.display()))?;
     let shared = [data::SHARED_STORAGE, data::SDCARD].iter().any(|s| real.starts_with(s));
     Ok(if shared { Ownership::Shared } else { Ownership::Folder })
 }
@@ -1414,6 +1424,31 @@ impl<'a> Pages<'a> {
             true => Some(systems::Worker::start(cfg.device.os_version_prop.clone())?),
             false => None,
         };
+        // The virtual SD card of the multi-system toolbox, on the phones that
+        // have its partition: the pages offer its files beside the internal
+        // ones. A card that does not mount leaves the pages as they are, and
+        // the reason goes to the kernel log, as the rest of what the phone
+        // cannot do. fastbootd writes whole partitions, and takes the port
+        // with nothing else mounted.
+        if !fastboot {
+            match crate::virtualsd::mount_card() {
+                Ok(Some(at)) => {
+                    skyward_sys::kmsg(&format!("the virtual SD card is mounted on {}", at.display()))?;
+                    app.state.virtual_sd = true;
+                    // Counted as the phone counts the free room in /data:
+                    // the same wording on the backup page needs the same
+                    // number behind it.
+                    app.state.virtual_sd_free = mount::space(&at).ok().map(|space| space.free);
+                }
+                Ok(None) => {}
+                Err(e) => skyward_sys::kmsg(&format!("the virtual SD card is not mounted: {e:#}"))?,
+            }
+        }
+        // A backup is never sent to a card this start does not have, even
+        // where the start before was told to send one there.
+        if app.state.backup_to == Place::VirtualSd && !app.state.virtual_sd {
+            app.state.backup_to = Place::Storage;
+        }
         // fastbootd may write the boot partitions, which the installed system's
         // boot set goes back into first, and finds /metadata as it was; why the
         // boot set could not go back is shown, and fastboot goes on, as the way
@@ -2823,7 +2858,7 @@ impl Pages<'_> {
             Effect::StopModuleInstall => self.module_installer.as_ref().context("no module is being installed")?.stop(),
             Effect::Backup { parts, place, compress, verify } => self.back_up(parts, place, compress, verify, now)?,
             Effect::Restore { place, name, parts } => self.restore(place, &name, parts, now)?,
-            Effect::FindBackups { storage, usb } => find_backups(&mut self.app, storage, usb, now),
+            Effect::FindBackups { storage, usb, virtual_sd } => find_backups(&mut self.app, storage, usb, virtual_sd, now),
             Effect::DeleteBackup { place, name } => {
                 let deleted = delete_backup(place, &backups_in(place).join(&name)).map_err(|e| format!("{e:#}"));
                 return Ok(self.app.backup_deleted(deleted, now));

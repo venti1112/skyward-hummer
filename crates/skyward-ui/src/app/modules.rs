@@ -230,6 +230,19 @@ mod tests {
     }
 
     #[test]
+    fn the_places_a_zip_is_chosen_from_are_in_the_order_of_the_install_page() {
+        let (f, i) = (fonts(), info());
+        let mut app = page(&f, &i);
+        app.state.virtual_sd = true;
+        app.refresh();
+        let places: Vec<Place> = app.frame(&f, &i).hits.iter().filter_map(|h| match h.action {
+            Action::ModuleFile(place) => Some(place),
+            _ => None,
+        }).collect();
+        assert_eq!(places, [Place::Storage, Place::VirtualSd, Place::UsbDrive], "internal storage, the shared card, then a drive");
+    }
+
+    #[test]
     fn a_zip_is_picked_only_with_the_owners_own_files_open() {
         let (f, i) = (fonts(), info());
         let mut app = page(&f, &i);
@@ -237,7 +250,7 @@ mod tests {
         // in: what is asked for is the lock, never a folder behind it.
         app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         app.refresh();
-        assert!(app.act(Action::ModuleFile, 0).is_empty());
+        assert!(app.act(Action::ModuleFile(Place::Storage), 0).is_empty());
         assert_eq!(app.screen(), Screen::Decrypt);
     }
 
@@ -281,7 +294,7 @@ mod tests {
     /// script to run as it comes.
     fn installing(f: &Fonts, i: &DeviceInfo) -> App {
         let mut app = page(f, i);
-        tap(&mut app, f, i, Action::ModuleFile);
+        tap(&mut app, f, i, Action::ModuleFile(Place::Storage));
         app.set_place(Place::Storage, String::new(), Ok(vec![entry("Download", folder(2))]), LISTED);
         tap(&mut app, f, i, Action::ChooseEntry(0));
         let zips = vec![entry("zram.zip", FileKind::File), entry("notes.txt", FileKind::File)];
@@ -294,7 +307,7 @@ mod tests {
     fn a_zip_is_chosen_for_a_module_and_opens_the_page_that_installs_it() {
         let (f, i) = (fonts(), info());
         let mut app = page(&f, &i);
-        assert_eq!(tap(&mut app, &f, &i, Action::ModuleFile), vec![Effect::ReadPlace(Place::Storage, String::new())]);
+        assert_eq!(tap(&mut app, &f, &i, Action::ModuleFile(Place::Storage)), vec![Effect::ReadPlace(Place::Storage, String::new())]);
         assert_eq!((app.screen(), app.state.choosing), (Screen::Choose(Place::Storage), Wanted::Module));
         let zips = vec![entry("zram.zip", FileKind::File)];
         app.set_place(Place::Storage, String::new(), Ok(zips), LISTED);

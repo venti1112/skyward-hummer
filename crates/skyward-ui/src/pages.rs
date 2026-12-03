@@ -870,13 +870,26 @@ pub fn install(cx: &Ctx) -> Frame {
         Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
         None => texts::usb_drive::WANTED,
     };
+    // The places are listed from the one in the phone outwards: internal
+    // storage, the shared card, then a drive.
     rows.push(Row::new(install_title(l, Source::File(Place::Storage))).icon(BLUE, Icon::Phone).subtitle(l.pick(storage)));
+    let mut sources = vec![from_storage];
+    // The virtual SD card of the multi-system toolbox is offered only on the
+    // phones that have its partition, mounted as the pages come up. Its note
+    // is the one internal storage gives, with the card in its place.
+    if cx.state.place_open(Place::VirtualSd) {
+        let shared = l.pick(texts::place::VIRTUAL_SD_CHOOSE);
+        rows.push(Row::new(install_title(l, Source::File(Place::VirtualSd))).icon(BLUE, Icon::Mount).subtitle(shared));
+        sources.push(Action::Open(Screen::Choose(Place::VirtualSd)));
+    }
     rows.push(Row::new(install_title(l, Source::File(Place::UsbDrive))).icon(PURPLE, Icon::UsbDrive).subtitle(l.pick(usb)));
+    sources.push(Action::Open(Screen::Choose(Place::UsbDrive)));
     let sideload = l.pick(texts::install::SIDELOAD);
     rows.push(Row::new(install_title(l, Source::Computer)).icon(GREEN, Icon::Usb).subtitle(sideload));
+    sources.push(Action::Sideload);
     let methods = widgets::list(&mut c, t, f, y, &rows);
-    let from_usb = Action::Open(Screen::Choose(Place::UsbDrive));
-    let mut out = hits(&methods.rows[methods.rows.len() - 3..], &[from_storage, from_usb, Action::Sideload]);
+    let start = methods.rows.len() - sources.len();
+    let mut out = hits(&methods.rows[start..], &sources);
     // A phone that can hold a second system installs one from here too.
     let what = l.pick(match cx.state.dual_boot {
         true => texts::install::WHAT_WITH_SECOND_SYSTEM,
@@ -905,6 +918,7 @@ fn install_title(l: Lang, source: Source) -> &'static str {
         Source::Computer => title::FROM_COMPUTER,
         Source::File(Place::Storage) => title::FROM_STORAGE,
         Source::File(Place::UsbDrive) => title::FROM_USB_DRIVE,
+        Source::File(Place::VirtualSd) => title::FROM_VIRTUAL_SD,
         Source::Opened { .. } => title::FROM_FILES,
         Source::Asked { security: false } => title::SYSTEM_UPDATE,
         Source::Asked { security: true } => title::SECURITY_UPDATE,
@@ -917,6 +931,7 @@ fn place_name(l: Lang, place: Place) -> &'static str {
     l.pick(match place {
         Place::Storage => texts::place::STORAGE,
         Place::UsbDrive => texts::place::USB_DRIVE,
+        Place::VirtualSd => texts::place::VIRTUAL_SD,
     })
 }
 
@@ -1100,7 +1115,7 @@ pub fn installing(cx: &Ctx) -> Frame {
             let note = l.pick(match s.source {
                 Source::Computer => texts::installing::CANCEL_ENDS_SIDELOAD,
                 Source::Rescue => texts::installing::CANCEL_LEAVES_RESCUE,
-                Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::CANCEL,
+                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::CANCEL,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::installing::CANCEL_KEEP_USB_DRIVE,
             });
             widgets::footnote(&mut c, t, f, y, note)
@@ -1110,7 +1125,7 @@ pub fn installing(cx: &Ctx) -> Frame {
             let y = widgets::list(&mut c, t, f, top, &[standing(l.pick(texts::installing::READING_FILE), GREEN, Icon::Install, &detail)]).bottom;
             match s.source {
                 Source::Computer | Source::Rescue => widgets::footnote(&mut c, t, f, y, l.pick(texts::installing::KEEP_CABLE)),
-                Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => y,
+                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => y,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => widgets::footnote(&mut c, t, f, y, l.pick(texts::installing::KEEP_USB_DRIVE)),
             }
         }
@@ -1219,7 +1234,7 @@ pub fn installing(cx: &Ctx) -> Frame {
             let y = widgets::progress_card(&mut c, t, f, top, &texts::flash::flashing(l, partition), &detail, done);
             let keep = l.pick(match s.source {
                 Source::Computer | Source::Rescue => texts::flash::KEEP_CABLE,
-                Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => texts::flash::KEEP_POWER,
+                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::flash::KEEP_POWER,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::flash::KEEP_USB_DRIVE,
             });
             widgets::footnote(&mut c, t, f, y, keep)
@@ -1307,7 +1322,7 @@ fn asked_package(c: &mut Canvas, cx: &Ctx, y: f32) -> f32 {
 fn until_installed(l: Lang, source: Source) -> &'static str {
     l.pick(match source {
         Source::Computer | Source::Rescue => texts::installing::UNTIL_KEEP_CABLE,
-        Source::File(Place::Storage) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::UNTIL_KEEP_POWER,
+        Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::UNTIL_KEEP_POWER,
         Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::installing::UNTIL_KEEP_USB_DRIVE,
     })
 }
@@ -1615,11 +1630,26 @@ pub fn backup(cx: &Ctx) -> Frame {
         Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
         None => texts::usb_drive::WANTED,
     });
-    let places = widgets::list(&mut c, t, f, y, &[
-        Row::new(place_name(l, Place::Storage)).subtitle(&storage).trail(Trail::Check(s.backup_to == Place::Storage)),
-        Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.backup_to == Place::UsbDrive)),
-    ]);
-    out.extend(hits(&places.rows, &[Action::BackupTo(Place::Storage), Action::BackupTo(Place::UsbDrive)]));
+    // The card's free room is counted as internal storage's is, so the two
+    // places say the same thing under their names.
+    let card = match s.virtual_sd_free.map(fmt::gb) {
+        Some(free) => texts::backup::free(l, free),
+        None => l.pick(texts::backup::FREE_UNKNOWN).to_string(),
+    };
+    // The places are listed as they are on the install page: internal
+    // storage, the shared card, then a drive.
+    let mut place_rows = vec![Row::new(place_name(l, Place::Storage)).subtitle(&storage).trail(Trail::Check(s.backup_to == Place::Storage))];
+    let mut place_actions = vec![Action::BackupTo(Place::Storage)];
+    // The virtual SD card is a place only while it is mounted, so a backup
+    // can never be sent to one the phone no longer has.
+    if s.place_open(Place::VirtualSd) {
+        place_rows.push(Row::new(place_name(l, Place::VirtualSd)).subtitle(&card).trail(Trail::Check(s.backup_to == Place::VirtualSd)));
+        place_actions.push(Action::BackupTo(Place::VirtualSd));
+    }
+    place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.backup_to == Place::UsbDrive)));
+    place_actions.push(Action::BackupTo(Place::UsbDrive));
+    let places = widgets::list(&mut c, t, f, y, &place_rows);
+    out.extend(hits(&places.rows, &place_actions));
     let y = widgets::section(&mut c, t, f, places.bottom, l.pick(texts::common::OPTIONS));
     let options = widgets::list(&mut c, t, f, y, &[
         Row::new(l.pick(texts::backup::COMPRESS)).subtitle(l.pick(texts::backup::COMPRESS_NOTE)).trail(Trail::Switch(s.compress)),
@@ -1887,6 +1917,7 @@ pub fn backup_job(cx: &Ctx) -> Frame {
                     let saved = match job.place {
                         Place::Storage => said::saved_to_storage(l, name),
                         Place::UsbDrive => said::saved_to_usb_drive(l, name),
+                        Place::VirtualSd => said::saved_to_virtual_sd(l, name),
                     };
                     (l.pick(said::BACKUP_COMPLETE), GREEN, saved)
                 }
@@ -1905,9 +1936,9 @@ pub fn backup_job(cx: &Ctx) -> Frame {
     match &job.outcome {
         None => {
             let note = match (job.restore, job.at, job.place) {
-                (false, _, Place::Storage) => said::BACKUP_KEEP_POWER,
+                (false, _, Place::Storage | Place::VirtualSd) => said::BACKUP_KEEP_POWER,
                 (false, _, Place::UsbDrive) => said::BACKUP_KEEP_USB_DRIVE,
-                (true, Some(a), Place::Storage) if !a.checking => said::RESTORE_KEEP_POWER,
+                (true, Some(a), Place::Storage | Place::VirtualSd) if !a.checking => said::RESTORE_KEEP_POWER,
                 (true, Some(a), Place::UsbDrive) if !a.checking => said::RESTORE_KEEP_USB_DRIVE,
                 (true, _, _) => said::NOTHING_UNTIL_VERIFIED,
             };
@@ -2216,10 +2247,38 @@ pub fn modules(cx: &Ctx) -> Frame {
     }
     let list = widgets::list(&mut c, t, f, y, &shown);
     out.extend(hits(&list.rows, &(0..store.modules.len()).map(Action::OpenModule).collect::<Vec<_>>()));
-    // The page is behind the owner's own files, and so is the folder a zip
-    // is picked in: the row needs no gate of its own.
-    let install = widgets::list(&mut c, t, f, list.bottom + t.m.card_gap, &[Row::new(l.pick(texts::root_modules::INSTALL))]);
-    out.extend(hits(&install.rows, &[Action::ModuleFile]));
+    // A zip is picked from a place as it is on the install page: the same
+    // section, the same titles, icons and notes, with the module installer
+    // behind them. The places run outside in, as they do there.
+    let y = widgets::section(&mut c, t, f, list.bottom + t.m.card_gap, l.pick(texts::install::WAYS));
+    // The places run as on the install page: internal storage, the shared
+    // card, then a drive. The notes name the module a zip becomes, as the
+    // install page names the package it installs.
+    let storage = if s.data.storage_open() {
+        l.pick(texts::root_modules::CHOOSE_IN_STORAGE)
+    } else if s.data == Data::Erased {
+        l.pick(texts::data::ERASED)
+    } else {
+        l.pick(texts::decrypt::NEEDED)
+    };
+    let usb = l.pick(match &s.usb_drive {
+        Some(UsbDrive::Shown) => texts::root_modules::CHOOSE_ON_USB_DRIVE,
+        Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
+        None => texts::usb_drive::WANTED,
+    });
+    let mut install_rows = vec![Row::new(install_title(l, Source::File(Place::Storage))).icon(BLUE, Icon::Phone).subtitle(storage)];
+    let mut install_actions = vec![Action::ModuleFile(Place::Storage)];
+    // The virtual SD card's files are open as the pages come up, without the
+    // screen lock that internal storage needs.
+    if s.place_open(Place::VirtualSd) {
+        let shared = l.pick(texts::root_modules::CHOOSE_IN_VIRTUAL_SD);
+        install_rows.push(Row::new(install_title(l, Source::File(Place::VirtualSd))).icon(BLUE, Icon::Mount).subtitle(shared));
+        install_actions.push(Action::ModuleFile(Place::VirtualSd));
+    }
+    install_rows.push(Row::new(install_title(l, Source::File(Place::UsbDrive))).icon(PURPLE, Icon::UsbDrive).subtitle(usb));
+    install_actions.push(Action::ModuleFile(Place::UsbDrive));
+    let install = widgets::list(&mut c, t, f, y, &install_rows);
+    out.extend(hits(&install.rows, &install_actions));
     let (label, danger) = confirm_label(Confirm::DisableModules, s);
     let track = widgets::confirm(&mut c, t, f, install.bottom + t.m.dp(24.0), label, danger, s.confirm);
     out.push(Hit { rect: track, action: Action::Confirm(Confirm::DisableModules) });
@@ -2951,6 +3010,11 @@ pub fn choose(cx: &Ctx, place: Place) -> Frame {
         (Place::UsbDrive, Some(UsbDrive::Unreadable(why))) => {
             unreadable = texts::choose::usb_drive_format(l, why);
             Some((l.pick(texts::usb_drive::UNREADABLE), unreadable.as_str()))
+        }
+        // The card is a place only while it is mounted; one taken away as
+        // its page is open says so rather than showing nothing.
+        (Place::VirtualSd, _) if !s.place_open(Place::VirtualSd) => {
+            Some((l.pick(texts::place::VIRTUAL_SD_MISSING), l.pick(texts::place::VIRTUAL_SD_NOTE)))
         }
         _ => None,
     };

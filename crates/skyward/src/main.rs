@@ -48,6 +48,11 @@ mod ui;
 mod updates;
 #[cfg(any(target_os = "android", test))]
 mod waveform;
+// The card is mounted by the pages, which only the phone has; the module is
+// built on the host too, for what it says of partitions and mount options to
+// be tested there.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod virtualsd;
 #[cfg(target_os = "android")]
 mod wipe;
 #[cfg(target_os = "android")]
@@ -256,6 +261,12 @@ fn main() -> Result<()> {
         Cmd::Recovery => recovery(),
         Cmd::Reboot { target } => {
             let p = Power::parse(&target).ok_or_else(|| anyhow!("unknown target {target:?}"))?;
+            // The system that mounts the virtual SD card next finds it as it
+            // was left.
+            #[cfg(target_os = "android")]
+            if let Err(e) = virtualsd::unmount_card() {
+                skyward_sys::kmsg(&format!("virtual SD card not given back: {e:#}"))?;
+            }
             skyward_sys::power(p)
         }
         Cmd::Bcb => {

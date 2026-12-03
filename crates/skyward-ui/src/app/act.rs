@@ -127,14 +127,14 @@ impl App {
                 self.refresh();
                 return vec![Effect::SetModuleRemoved { id, removed }];
             }
-            // A zip is chosen in internal storage, as a package is on the
-            // install page, and installed as a module rather than a package.
-            // A zip is picked in internal storage, which waits on the
-            // owner's screen lock: the decrypt page opens it first.
-            Action::ModuleFile if !self.state.data.storage_open() => return self.act(Action::Open(Screen::Decrypt), now),
-            Action::ModuleFile => {
+            // A zip is chosen in internal storage or on the virtual SD card,
+            // as a package is on the install page, and installed as a module
+            // rather than a package. Internal storage waits on the owner's
+            // screen lock: the decrypt page opens it first.
+            Action::ModuleFile(Place::Storage) if !self.state.data.storage_open() => return self.act(Action::Open(Screen::Decrypt), now),
+            Action::ModuleFile(place) if !self.state.place_open(place) => {}
+            Action::ModuleFile(place) => {
                 self.state.choosing = Wanted::Module;
-                let place = Place::Storage;
                 self.open(Screen::Choose(place));
                 return self.arrive_at(Screen::Choose(place));
             }
@@ -853,6 +853,7 @@ impl App {
                         (Place::Storage, _) => DECRYPT_FIRST,
                         (Place::UsbDrive, Some(UsbDrive::Unreadable(_))) => USB_DRIVE_UNREADABLE,
                         (Place::UsbDrive, _) => USB_DRIVE_WANTED,
+                        (Place::VirtualSd, _) => texts::place::VIRTUAL_SD_MISSING,
                     })
                 };
                 let backup = Effect::Backup { parts: s.backup, place: s.backup_to, compress: s.compress, verify: s.verify };

@@ -273,8 +273,9 @@ pub enum Action {
     /// Have the solution take the module at this place in the list away at
     /// the next start, or keep it.
     ModuleRemoved(usize),
-    /// Choose a zip in internal storage to install as a module.
-    ModuleFile,
+    /// Choose a zip in `place`, internal storage or the virtual SD card, to
+    /// install as a module.
+    ModuleFile(Place),
     /// Run the module's own script once the zip has been unpacked, or not.
     ModuleScript,
     /// Stop installing the module from the zip.
@@ -598,7 +599,7 @@ pub enum Effect {
     Restore { place: Place, name: String, parts: [bool; 5] },
     /// Look for backups in the places that can be read, telling what is
     /// found with [`App::set_backups`].
-    FindBackups { storage: bool, usb: bool },
+    FindBackups { storage: bool, usb: bool, virtual_sd: bool },
     /// Delete the backup in the folder `name` of `place`, telling how it
     /// went with [`App::backup_deleted`].
     DeleteBackup { place: Place, name: String },
