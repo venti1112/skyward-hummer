@@ -1084,6 +1084,11 @@ pub fn storage_name(l: Lang) -> &'static str {
     l.pick(texts::transfer::STORAGE_NAME)
 }
 
+/// What a computer is told the virtual SD card is called in file transfer.
+pub fn virtual_sd_name(l: Lang) -> &'static str {
+    l.pick(texts::place::VIRTUAL_SD)
+}
+
 /// File transfer kept internal storage from work that needed it back, as
 /// the system says why.
 pub fn transfer_kept(l: Lang, why: &str) -> String {

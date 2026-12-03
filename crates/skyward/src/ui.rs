@@ -204,7 +204,8 @@ fn power(target: Target) -> Result<()> {
 /// of files in.
 struct Transfer {
     service: skyward_mtp::Service,
-    offered: bool,
+    /// Whether internal storage and the virtual SD card are offered now.
+    offered: (bool, bool),
     zone: TimeZone,
 }
 
@@ -221,18 +222,31 @@ impl Transfer {
         };
         let service = skyward_mtp::Service::start(device, zone.clone())?;
         skyward_sys::usb::set_mtp(true);
-        Ok(Transfer { service, offered: false, zone: zone.clone() })
+        Ok(Transfer { service, offered: (false, false), zone: zone.clone() })
     }
 
-    /// Offer internal storage, named for the computer in `lang`, or take it
-    /// back. Once this returns, nothing the computer had under way in it
-    /// goes on.
-    fn offer(&mut self, offer: bool, lang: Lang) -> Result<()> {
-        if offer != self.offered {
-            let description = skyward_ui::fmt::storage_name(lang).into();
-            let storage = offer.then(|| skyward_mtp::Storage { top: PathBuf::from(skyward_crypto::data::SDCARD), description });
-            self.service.offer(storage)?;
-            self.offered = offer;
+    /// Offer `internal` storage and, while it is mounted, the virtual SD
+    /// `card`, named for the computer in `lang`, or take them back. The card
+    /// can be offered while internal storage is still locked. Once this
+    /// returns, nothing the computer had under way in them goes on.
+    fn offer(&mut self, internal: bool, card: bool, lang: Lang) -> Result<()> {
+        let wanted = (internal, card);
+        if wanted != self.offered {
+            let mut storages = Vec::new();
+            if internal {
+                storages.push(skyward_mtp::Storage {
+                    top: PathBuf::from(skyward_crypto::data::SDCARD),
+                    description: skyward_ui::fmt::storage_name(lang).into(),
+                });
+            }
+            if card {
+                storages.push(skyward_mtp::Storage {
+                    top: PathBuf::from(VIRTUAL_SD),
+                    description: skyward_ui::fmt::virtual_sd_name(lang).into(),
+                });
+            }
+            self.service.offer(storages)?;
+            self.offered = wanted;
         }
         Ok(())
     }
@@ -251,7 +265,7 @@ impl Transfer {
 /// work can start, which the page is told otherwise.
 fn withhold(transfer: &mut Option<Transfer>, app: &mut App, now: u64) -> Result<bool> {
     let Some(t) = transfer else { return Ok(true) };
-    match t.offer(false, app.state.lang) {
+    match t.offer(false, false, app.state.lang) {
         Ok(()) => Ok(true),
         Err(e) => {
             skyward_sys::kmsg(&format!("file transfer kept internal storage: {e:#}"))?;
@@ -2636,8 +2650,10 @@ impl Pages<'_> {
         let kept = match &mut self.transfer {
             Some(t) if !t.service.running() => Err(anyhow!("the file transfer service ended")),
             Some(t) => {
-                let offer = self.app.state.data.storage_open() && self.eraser.is_none() && self.installer.is_none();
-                t.offer(offer, self.app.state.lang).and_then(|()| {
+                let free = self.eraser.is_none() && self.installer.is_none();
+                let internal = free && self.app.state.data.storage_open();
+                let card = free && self.app.state.virtual_sd;
+                t.offer(internal, card, self.app.state.lang).and_then(|()| {
                     if &t.zone != self.app.state.zone() {
                         t.zone = self.app.state.zone().clone();
                         t.service.set_zone(t.zone.clone())?;
