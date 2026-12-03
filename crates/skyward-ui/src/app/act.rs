@@ -107,10 +107,6 @@ impl App {
                 let base = row.base.clone();
                 return vec![if row.mounted { Effect::Unmount(base) } else { Effect::Mount(base) }];
             }
-            Action::OpenModule(i) => {
-                self.state.module_chosen = i;
-                self.open(Screen::Module);
-            }
             // The switch moves at once; the runtime then tells how the
             // solution took to it, and the page is read again.
             Action::ModuleServed(i) => {

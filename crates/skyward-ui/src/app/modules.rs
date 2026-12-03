@@ -1,5 +1,5 @@
-//! The modules page: the root solution the installed system runs, and the
-//! modules it serves from the data partition, and the page of one of them.
+//! The modules page: the root solution the installed system runs, the
+//! modules it serves from the data partition, and installing one from a zip.
 
 use super::*;
 
@@ -197,9 +197,10 @@ mod tests {
         assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Modules)), vec![Effect::ReadModules]);
         assert_eq!(app.screen(), Screen::Modules);
         app.set_modules(Ok(store()));
-        // Each module is a row, opened from the place it stands in.
-        assert_eq!(tap(&mut app, &f, &i, Action::OpenModule(1)), vec![]);
-        assert_eq!((app.screen(), app.state.module_chosen), (Screen::Module, 1));
+        // Each module is a card of its own, with the switch and the button
+        // on it, and no page behind it.
+        assert_eq!(tap(&mut app, &f, &i, Action::ModuleServed(1)), vec![Effect::SetModuleServed { id: "zram".into(), served: true }]);
+        assert_eq!(app.screen(), Screen::Modules);
     }
 
     #[test]
@@ -258,7 +259,6 @@ mod tests {
     fn a_module_is_served_or_left_out_at_once_and_the_runtime_is_told() {
         let (f, i) = (fonts(), info());
         let mut app = page(&f, &i);
-        tap(&mut app, &f, &i, Action::OpenModule(0));
         assert_eq!(tap(&mut app, &f, &i, Action::ModuleServed(0)), vec![Effect::SetModuleServed { id: "busybox".into(), served: false }]);
         app.set_modules(Ok(Store { modules: vec![module("busybox", "Busybox", Some("1.36"), true), module("zram", "Zram", None, true)], ..store() }));
         assert!(app.state.module_at(0).expect("the module").disabled, "left out, which the read says too");
@@ -269,9 +269,8 @@ mod tests {
     fn a_module_is_put_off_the_same_way() {
         let (f, i) = (fonts(), info());
         let mut app = page(&f, &i);
-        tap(&mut app, &f, &i, Action::OpenModule(1));
         assert_eq!(tap(&mut app, &f, &i, Action::ModuleRemoved(1)), vec![Effect::SetModuleRemoved { id: "zram".into(), removed: true }]);
-        assert!(app.state.module_at(1).expect("the module").removing, "the row says so before the runtime does");
+        assert!(app.state.module_at(1).expect("the module").removing, "the card says so before the runtime does");
     }
 
     #[test]

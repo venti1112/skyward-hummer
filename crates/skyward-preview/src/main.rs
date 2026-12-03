@@ -1110,10 +1110,7 @@ fn main() -> Result<()> {
             })
         }),
         ("190-modules-light", Screen::Modules, false, &|app| app.set_modules(Ok(phone_modules()))),
-        ("191-module-dark", Screen::Module, true, &|app| {
-            app.set_modules(Ok(phone_modules()));
-            app.state.module_chosen = 0;
-        }),
+        ("191-modules-dark", Screen::Modules, true, &|app| app.set_modules(Ok(phone_modules()))),
         ("192-modules-light-no-root", Screen::Modules, false, &|app| app.set_modules(Ok(Store::default()))),
     ];
     for (name, screen, dark, set) in pages {

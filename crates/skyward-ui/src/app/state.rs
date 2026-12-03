@@ -175,8 +175,6 @@ pub struct State {
     /// serves, as the runtime last read them, or why it could not; none
     /// until it has.
     pub modules: Option<Result<Store, String>>,
-    /// Which of them the page of one shows.
-    pub module_chosen: usize,
     /// What a place is opened to choose, for the install page's package or
     /// for the modules page's zip.
     pub choosing: Wanted,
@@ -303,7 +301,6 @@ impl Default for State {
             fs_action: FsAction::Repair,
             part_work: None,
             modules: None,
-            module_chosen: 0,
             choosing: Wanted::Package,
             module_job: None,
             decrypt_after: None,

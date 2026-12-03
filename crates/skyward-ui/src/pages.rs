@@ -87,7 +87,6 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Editor => editor(cx),
         Screen::Terminal => terminal(cx),
         Screen::Modules => modules(cx),
-        Screen::Module => module(cx),
         Screen::ModuleInstall => module_install(cx),
         Screen::Relabel => relabel(cx),
         Screen::Filesystems => filesystems(cx),
@@ -2235,22 +2234,42 @@ pub fn modules(cx: &Ctx) -> Frame {
         None => installed.solution.name().to_string(),
     };
     let y = widgets::section_first(&mut c, t, f, top, &solution);
-    let subs: Vec<String> = store.modules.iter().map(|m| module_sub(l, m)).collect();
-    let mut shown = Vec::new();
-    for (m, sub) in store.modules.iter().zip(&subs) {
-        let row = Row::new(&m.name).subtitle(sub);
-        shown.push(match (m.removing, m.disabled) {
-            (true, _) => row.tag(l.pick(texts::root_modules::TO_REMOVE)),
-            (false, true) => row.tag(l.pick(texts::root_modules::LEFT_OUT)),
-            (false, false) => row,
-        });
-    }
-    let list = widgets::list(&mut c, t, f, y, &shown);
-    out.extend(hits(&list.rows, &(0..store.modules.len()).map(Action::OpenModule).collect::<Vec<_>>()));
+    // Each module is a card of its own: what it is, how the solution serves
+    // it, and the switch and button that change it, with no page behind it.
+    let subs: Vec<String> = store.modules.iter().map(module_sub).collect();
+    let tags: Vec<Vec<(&str, Rgba)>> = store
+        .modules
+        .iter()
+        .map(|m| match (m.removing, m.disabled) {
+            (true, _) => vec![(l.pick(texts::root_modules::TO_REMOVE), t.pal.danger)],
+            (false, true) => vec![(l.pick(texts::root_modules::LEFT_OUT), t.pal.value)],
+            (false, false) => Vec::new(),
+        })
+        .collect();
+    let actions: Vec<&str> =
+        store.modules.iter().map(|m| l.pick(if m.removing { texts::common::CANCEL } else { texts::root_modules::REMOVED })).collect();
+    let cards: Vec<widgets::ModuleCard> = store
+        .modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| widgets::ModuleCard {
+            name: &m.name,
+            sub: &subs[i],
+            description: m.description.as_deref(),
+            tags: &tags[i],
+            id: &m.id,
+            served: !m.disabled,
+            action: actions[i],
+            undo: m.removing,
+        })
+        .collect();
+    let cards = widgets::module_cards(&mut c, t, f, y, &cards);
+    out.extend(hits(&cards.switches, &(0..store.modules.len()).map(Action::ModuleServed).collect::<Vec<_>>()));
+    out.extend(hits(&cards.actions, &(0..store.modules.len()).map(Action::ModuleRemoved).collect::<Vec<_>>()));
     // A zip is picked from a place as it is on the install page: the same
     // section, the same titles, icons and notes, with the module installer
     // behind them. The places run outside in, as they do there.
-    let y = widgets::section(&mut c, t, f, list.bottom + t.m.card_gap, l.pick(texts::install::WAYS));
+    let y = widgets::section(&mut c, t, f, cards.bottom + t.m.card_gap, l.pick(texts::install::WAYS));
     // The places run as on the install page: internal storage, the shared
     // card, then a drive. The notes name the module a zip becomes, as the
     // install page names the package it installs.
@@ -2286,20 +2305,18 @@ pub fn modules(cx: &Ctx) -> Frame {
     Frame::new(t, fit(c, t, y), out, title, top)
 }
 
-/// What a module's row says under its name: its version and its author, the
-/// ones it has, and its id where it has neither.
-fn module_sub(l: Lang, m: &Module) -> String {
-    let mut parts: Vec<&str> = Vec::new();
+/// What a module's card says under its name, in the monospaced face: its
+/// version and author where it has them, and how much room it takes.
+fn module_sub(m: &Module) -> String {
+    let mut parts: Vec<String> = Vec::new();
     if let Some(version) = &m.version {
-        parts.push(version);
+        parts.push(version.clone());
     }
     if let Some(author) = &m.author {
-        parts.push(author);
+        parts.push(author.clone());
     }
-    match parts.is_empty() {
-        true => m.id.clone(),
-        false => parts.join(l.pick(texts::list::SEPARATOR)),
-    }
+    parts.push(fmt::bytes(m.size));
+    parts.join(", ")
 }
 
 /// Installing a module from the zip chosen: what it will do and a swipe to
@@ -2369,38 +2386,6 @@ pub fn module_install(cx: &Ctx) -> Frame {
         }
     };
     Frame { back: job.stage.ended(), rows, ..Frame::new(t, fit(c, t, bottom), out, l.pick(texts::root_modules::INSTALL), top) }
-}
-
-/// One module: what it is, whether the solution serves it at the next
-/// start, and whether it takes it away then.
-pub fn module(cx: &Ctx) -> Frame {
-    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
-    let mut c = long_page(cx);
-    let mut out = Vec::new();
-    let top = t.m.content_top;
-    let Some(m) = s.module_at(s.module_chosen) else { unreachable!("the page of a module opens from the list read") };
-    let mut facts = vec![(l.pick(texts::root_modules::NAME), m.name.clone()), (l.pick(texts::root_modules::ID), m.id.clone())];
-    if let Some(version) = &m.version {
-        facts.push((l.pick(texts::root_modules::VERSION), version.clone()));
-    }
-    if let Some(author) = &m.author {
-        facts.push((l.pick(texts::root_modules::AUTHOR), author.clone()));
-    }
-    facts.push((l.pick(texts::common::SIZE), fmt::bytes(m.size)));
-    let mut y = widgets::info_card(&mut c, t, f, top, &facts);
-    if let Some(description) = &m.description {
-        y = widgets::paragraph(&mut c, t, f, y, description);
-    }
-    y = widgets::section(&mut c, t, f, y, l.pick(texts::common::ACTIONS));
-    let served = Row::new(l.pick(texts::root_modules::SERVED))
-        .subtitle(l.pick(texts::root_modules::SERVED_NOTE))
-        .trail(Trail::Switch(!m.disabled));
-    let removed =
-        Row::new(l.pick(texts::root_modules::REMOVED)).subtitle(l.pick(texts::root_modules::REMOVED_NOTE)).trail(Trail::Switch(m.removing));
-    let list = widgets::list(&mut c, t, f, y, &[served, removed]);
-    let at = s.module_chosen;
-    out.extend(hits(&list.rows, &[Action::ModuleServed(at), Action::ModuleRemoved(at)]));
-    Frame::new(t, fit(c, t, list.bottom), out, l.pick(texts::root_modules::MODULE_INFO), top)
 }
 
 /// Work on whole partitions: each partition and where it stands, what the

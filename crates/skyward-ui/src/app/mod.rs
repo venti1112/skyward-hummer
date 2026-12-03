@@ -127,9 +127,6 @@ pub enum Screen {
     /// The root solution the installed system runs, and the modules it
     /// serves from the data partition.
     Modules,
-    /// One module: what it is, and whether the solution serves it at the
-    /// next start.
-    Module,
     /// Installing a module from a zip: what it will do, and how it goes.
     ModuleInstall,
     /// Giving the data partition's files the SELinux labels the installed
@@ -265,8 +262,6 @@ pub enum Action {
     Slider(Slider),
     /// Mount or unmount the mount page's partition at this index.
     MountToggle(usize),
-    /// Open the module at this place in the modules page's list.
-    OpenModule(usize),
     /// Serve the module at this place in the list at the next start, or
     /// leave it out of it.
     ModuleServed(usize),
