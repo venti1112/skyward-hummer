@@ -49,51 +49,32 @@ features and adds the Ace 5 Pro port and the features below.
 These come from [Skyward](https://github.com/kirklin/skyward) 0.5.1 and are not
 specific to this port:
 
-- **Dual boot** a second system beside the installed one, and switch from the
-  home page.
+- **Dual boot** a second system beside the installed one, and switch from the home page.
 - **Decrypt /data** with the screen lock.
-- **Install packages** from internal storage, a USB drive or ADB. It takes A/B
-  full OTA packages, flashable zips, partition images, sparse images and second
-  systems. Install scripts get `7za`, `zstd`, `unzip -p`, `avbctl` and
-  `resetprop`.
+- **Install packages** from internal storage, a USB drive or ADB. It takes A/B full OTA packages, flashable zips, partition images, sparse images and second systems. Install scripts get `7za`, `zstd`, `unzip -p`, `avbctl` and `resetprop`.
 - **Connect to Wi-Fi networks**.
 - **Update online**: system updates and Skyward's own releases.
 - **Back up and restore** the system, apps, photos, the baseband and IMEI.
 - **Browse files and open a root terminal** on the phone.
 - **Connect over MTP, ADB and fastbootd**.
 - **Wipe data** with every choice spelling out what it removes.
-- **Replace the stock recovery**: handle the system's recovery requests and,
-  with **Flash Skyward again** on, write Skyward back after a system update or
-  a zip that overwrites the recovery partitions.
+- **Replace the stock recovery**: handle the system's recovery requests and, with **Flash Skyward again** on, write Skyward back after a system update or a zip that overwrites the recovery partitions.
 - **Reinstall a system** when super holds none.
-- **Search**, advanced tools (mount partitions, fix SELinux contexts, check
-  filesystems, export logs, read the system update state), and an About page
-  with battery health and charge cycles.
-- **Reboot and switch slots**: reboot to system, recovery, fastboot, bootloader
-  or EDL, and switch the slot that starts next.
+- **Search**, advanced tools (mount partitions, fix SELinux contexts, check filesystems, export logs, read the system update state), and an About page with battery health and charge cycles.
+- **Reboot and switch slots**: reboot to system, recovery, fastboot, bootloader or EDL, and switch the slot that starts next.
 - **15 languages**, light and dark themes.
 
 ### Added by this fork
 
 These are the changes this fork adds on top of upstream 0.5.1 (`43ec6da`):
 
-- **OnePlus Ace 5 Pro support** (`hummer`, PKR110), with the device config and
-  hardware bring-up described below.
-- **Root module management**: after /data is decrypted, turn Magisk, KernelSU
-  and APatch modules on and off, mark them for removal, install one from a zip,
-  or turn them all off when one keeps the system from starting. Module scripts
-  find the programs they call.
-- **Remembered Wi-Fi networks**: optionally keep a network's password in
-  `/metadata/skyward/wifi` and join the strongest remembered network at the next
-  start; the Security section removes them.
-- **Kept screen lock**: the decrypt page opens on start, returns to the page it
-  came from, and can keep the screen lock in `/metadata/skyward/unlock` for the
-  next starts; the Security section removes it.
-- **Factory reset that keeps internal storage**, alongside the upstream wipe
-  choices.
-- **This fork's releases**: the build and release workflow packs the image
-  on the stock recovery in `stock/hummer`, publishes it here, and Skyward's
-  updater looks for this fork's newest release.
+- **OnePlus Ace 5 Pro support** (`hummer`, PKR110), with the device config and hardware bring-up described below.
+- **Virtual SD card support for the multi-system toolbox**: mounts the shared `rannki` partition the toolbox keeps in the phone's own storage (at `/rannkiSD` in recovery); packages/modules can be picked from the card, backups can be saved to it, and it is exposed as a second storage over MTP. No entries appear when the partition is absent.
+- **Root module management**: after /data is decrypted, turn Magisk, KernelSU and APatch modules on and off, mark them for removal, install one from a zip, or turn them all off when one keeps the system from starting. Module scripts find the programs they call.
+- **Remembered Wi-Fi networks**: optionally keep a network's password in `/metadata/skyward/wifi` and join the strongest remembered network at the next start; the Security section removes them.
+- **Kept screen lock**: the decrypt page opens on start, returns to the page it came from, and can keep the screen lock in `/metadata/skyward/unlock` for the next starts; the Security section removes it.
+- **Factory reset that keeps internal storage**, alongside the upstream wipe choices.
+- **This fork's releases**: the build and release workflow packs the image on the stock recovery in `stock/hummer`, publishes it here, and Skyward's updater looks for this fork's newest release.
 
 ### The Ace 5 Pro port
 
