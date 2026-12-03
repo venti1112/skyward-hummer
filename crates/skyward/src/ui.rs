@@ -923,6 +923,14 @@ fn show_closed(app: &mut App, closed: &[Closed]) -> Result<()> {
     Ok(())
 }
 
+/// Take the free room on /data as soon as it opens. The full readings are
+/// taken every thirty seconds, which would leave the backup page saying the
+/// room cannot be read for half a minute after the pages come up with a
+/// screen lock kept.
+fn read_data_room(info: &mut skyward_info::DeviceInfo) {
+    info.storage.free = mount::space(Path::new(skyward_crypto::data::MOUNT)).ok().map(|space| space.free);
+}
+
 /// What the file manager lists for a folder: its entries, folders and
 /// links to folders first, then by name ignoring case, each folder with how
 /// many entries it holds. An entry gone by the time it is looked at, as
@@ -2500,6 +2508,7 @@ impl Pages<'_> {
                 if let Some(mounted) = &opening.mounted {
                     log_mounted(mounted)?;
                 }
+                read_data_room(&mut self.info);
                 self.closed = opening.closed;
                 show_closed(&mut self.app, &self.closed)?;
                 follow_system_zone(&mut self.app, kept_time_zone()?.as_deref(), &self.info)?;
@@ -2516,6 +2525,7 @@ impl Pages<'_> {
                 self.app.data_failed(why);
             }
             decrypt::Ended::Unlocked(Ok(still)) => {
+                read_data_room(&mut self.info);
                 self.closed = still;
                 show_closed(&mut self.app, &self.closed)?;
                 // Every user's files open, what was typed is kept, if the
