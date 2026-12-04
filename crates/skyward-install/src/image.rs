@@ -518,6 +518,41 @@ pub fn flash<R: Read + Seek>(image: &mut R, len: u64, devices: &[PathBuf], progr
     write(image, &Layout::whole(len), devices, true, progress)
 }
 
+/// Take the read-only mark off `devices` where they have one, and give the
+/// paths to mark again once they are written.
+#[cfg(target_os = "android")]
+fn unmark(devices: &[PathBuf]) -> Result<Vec<&PathBuf>> {
+    let mut unmarked = Vec::new();
+    for device in devices {
+        if skyward_block::read_only(device)? {
+            skyward_block::set_read_only(device, false)?;
+            unmarked.push(device);
+        }
+    }
+    Ok(unmarked)
+}
+
+/// The tests write plain files, which carry no read-only mark.
+#[cfg(not(target_os = "android"))]
+fn unmark(_: &[PathBuf]) -> Result<Vec<&PathBuf>> {
+    Ok(Vec::new())
+}
+
+/// Write `image` to `devices` as [`flash`] does, taking off any read-only
+/// mark the phone has put on them first and putting it back after: an
+/// update marks the partitions it wrote read-only, and nothing can be
+/// written to one so marked.
+pub fn flash_unmarked<R: Read + Seek>(image: &mut R, len: u64, devices: &[PathBuf], progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
+    let unmarked = unmark(devices)?;
+    let ended = flash(image, len, devices, progress);
+    for device in unmarked {
+        if let Err(e) = skyward_block::set_read_only(device, true) {
+            let _ = skyward_sys::kmsg(&format!("{} left writable: {e:#}", device.display()));
+        }
+    }
+    ended
+}
+
 /// Write what `layout` lays out of the file `image` to all of `devices`
 /// in one pass, then read each back and compare; what a sparse image
 /// leaves out stays as the partition has it. With `footer`, an image that

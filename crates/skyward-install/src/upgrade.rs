@@ -59,9 +59,11 @@ pub fn slots(dir: &Path, next: Slot) -> Result<Vec<Slot>> {
 
 /// Write `image` into the recovery partitions of `slots`, among the links
 /// in `dir`, and read each back; `progress` hears the bytes so far, of all.
+/// A read-only mark an update left on a partition comes off while it is
+/// written and goes back after.
 pub fn write(dir: &Path, image: &[u8], slots: &[Slot], progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(dir, PARTITION, slot)).collect();
-    image::flash(&mut Cursor::new(image), image.len() as u64, &devices, progress)
+    image::flash_unmarked(&mut Cursor::new(image), image.len() as u64, &devices, progress)
 }
 
 #[cfg(test)]
