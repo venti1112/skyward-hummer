@@ -257,8 +257,8 @@ mod tests {
         let cafe = Saved { ssid: b"Skyward-Open".to_vec(), name: "Skyward-Open".into(), security: Security::Open, password: String::new() };
         let home = Saved { ssid: b"home".to_vec(), name: "home".into(), security: Security::Psk, password: "secret12".into() };
         write_file(dir.path(), &[home.clone(), cafe.clone()]).unwrap();
-        assert_eq!(forget_in(dir.path(), b"home").unwrap(), [cafe.clone()], "the other stays");
-        assert_eq!(read_file(dir.path()).unwrap(), [cafe.clone()]);
+        assert_eq!(forget_in(dir.path(), b"home").unwrap().as_slice(), std::slice::from_ref(&cafe), "the other stays");
+        assert_eq!(read_file(dir.path()).unwrap().as_slice(), std::slice::from_ref(&cafe));
         // The last one gone, the file goes with it.
         assert_eq!(forget_in(dir.path(), b"Skyward-Open").unwrap(), []);
         assert!(!dir.path().join("wifi").exists(), "no networks, no file");

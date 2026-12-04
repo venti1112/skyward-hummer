@@ -4,6 +4,7 @@
 //! that holds Skyward.
 
 use crate::image;
+use crate::package::PhoneCheck;
 use anyhow::{ensure, Context, Result};
 use skyward_vab::Slot;
 use std::fs::File;
@@ -24,12 +25,19 @@ pub fn unzip(path: &Path) -> Result<Vec<u8>> {
     Ok(image)
 }
 
-/// Check that `image` is Skyward, packed for the phone `codename` names.
-pub fn check(image: &[u8], codename: &str) -> Result<()> {
+/// Check that `image` is Skyward, packed for the phone `check` names: the
+/// image's configuration may name the phone by its codename or by one of
+/// the names its own builds give it.
+pub fn check(image: &[u8], check: &PhoneCheck) -> Result<()> {
     let config = image::device_config(&mut Cursor::new(image)).context("look into the image")?.context("the image is not Skyward")?;
     let config = std::str::from_utf8(&config).context("the image's device configuration is not text")?;
-    let named = skyward_config::codename(config).context("read the image's device configuration")?;
-    ensure!(named == codename, "the image is Skyward for {named}, not for {codename}");
+    let names = skyward_config::names(config).context("read the image's device configuration")?;
+    ensure!(
+        names.iter().any(|name| check.knows(name)),
+        "the image is Skyward for {}, not for {}",
+        names.join(" or "),
+        check.said()
+    );
     Ok(())
 }
 
@@ -59,7 +67,7 @@ pub fn write(dir: &Path, image: &[u8], slots: &[Slot], progress: &mut dyn FnMut(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::image::samples::{recovery, skyward_for};
+    use crate::image::samples::{recovery, skyward_for, skyward_named};
     use std::io::Write;
 
     /// A zip of `entries`, each a name and what it holds.
@@ -90,11 +98,21 @@ mod tests {
 
     #[test]
     fn only_skyward_for_this_phone_goes_in() {
-        assert!(check(&skyward_for("ishtar"), "ishtar").is_ok());
-        let e = check(&skyward_for("nezha"), "ishtar").unwrap_err();
+        let ishtar = PhoneCheck::Named(vec!["ishtar".into()]);
+        assert!(check(&skyward_for("ishtar"), &ishtar).is_ok());
+        let e = check(&skyward_for("nezha"), &ishtar).unwrap_err();
         assert_eq!(e.to_string(), "the image is Skyward for nezha, not for ishtar");
-        assert_eq!(check(&recovery(false), "ishtar").unwrap_err().to_string(), "the image is not Skyward");
-        assert!(check(&recovery(true), "ishtar").is_err(), "a device configuration that names no phone");
+        assert_eq!(check(&recovery(false), &ishtar).unwrap_err().to_string(), "the image is not Skyward");
+        assert!(check(&recovery(true), &ishtar).is_err(), "a device configuration that names no phone");
+    }
+
+    #[test]
+    fn an_image_is_for_a_phone_its_configuration_names_as_either_name() {
+        let phone = PhoneCheck::Named(vec!["hummer".into(), "OP60EBL1".into()]);
+        assert!(check(&skyward_for("hummer"), &phone).is_ok(), "the codename");
+        assert!(check(&skyward_named("OP60EBL1", &[]), &phone).is_ok(), "the model code the phone's build gives it");
+        assert!(check(&skyward_named("hummer", &["OP60EBL1"]), &PhoneCheck::Named(vec!["OP60EBL1".into()])).is_ok(), "an image that names the phone otherwise");
+        assert!(check(&skyward_for("nezha"), &PhoneCheck::Unchecked).is_ok(), "a check the screen left out");
     }
 
     /// Recovery partitions of `size` bytes holding `a` and `b`.

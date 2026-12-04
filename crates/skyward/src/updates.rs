@@ -6,6 +6,7 @@
 
 use anyhow::{Context, Result};
 use skyward_install::upgrade;
+use skyward_install::PhoneCheck;
 use skyward_net::download::{self, Damaged, Failure, NoRoom, Progress, Refused, Sum};
 use skyward_net::github::{self, Build, Newest};
 use skyward_net::http::{self, Servers};
@@ -43,10 +44,10 @@ pub enum Task {
     /// is why.
     CheckSkyward { probe: String, codename: String },
     /// Download `build` to `path`, check that its image is Skyward for the
-    /// phone `codename` names, and write the image into the recovery
-    /// partitions of the slot that starts next and of any other slot that
-    /// holds Skyward.
-    UpdateSkyward { build: Build, codename: String, path: PathBuf },
+    /// phone `phone` says this is — by the names it answers to — and write
+    /// the image into the recovery partitions of the slot that starts next
+    /// and of any other slot that holds Skyward.
+    UpdateSkyward { build: Build, phone: PhoneCheck, path: PathBuf },
 }
 
 pub enum Event {
@@ -145,7 +146,7 @@ impl Worker {
                 // of the file itself, which it gives again once one has
                 // run out and is turned down; the release's link on
                 // github.com is tried after it.
-                Task::UpdateSkyward { build, codename, path } => {
+                Task::UpdateSkyward { build, phone, path } => {
                     let a = http::agent(servers.clone());
                     *using.lock().expect("the agent is not held by a thread that panicked") = Some(a.clone());
                     let located = github::locate(&a, &build.url, skyward_info::VERSION)
@@ -172,7 +173,7 @@ impl Worker {
                         // Stopping asked for as the last of it came is
                         // stopping still: nothing is written.
                         End::Downloaded if stopping.load(Ordering::Relaxed) => End::Stopped,
-                        End::Downloaded => write(&path, &codename, &tell),
+                        End::Downloaded => write(&path, &phone, &tell),
                         other => other,
                     };
                     // The zip is held in memory, and is done with once
@@ -327,14 +328,14 @@ fn fetch(
 }
 
 /// Write the image in the zip at `path`, once it is Skyward for the phone
-/// `codename` names, into the recovery partitions of the slot that starts
-/// next and of any other slot that holds Skyward, telling how far that has
-/// come.
-fn write(path: &Path, codename: &str, tell: &dyn Fn(Event)) -> End {
+/// `phone` says this is, into the recovery partitions of the slot that
+/// starts next and of any other slot that holds Skyward, telling how far
+/// that has come.
+fn write(path: &Path, phone: &PhoneCheck, tell: &dyn Fn(Event)) -> End {
     let dir = Path::new(skyward_block::BY_NAME);
     let ready = || -> Result<(Vec<u8>, Vec<Slot>)> {
         let image = upgrade::unzip(path)?;
-        upgrade::check(&image, codename)?;
+        upgrade::check(&image, phone)?;
         let next = skyward_vab::boot::next_slot().context("ask which slot starts next")?;
         Ok((image, upgrade::slots(dir, next)?))
     };

@@ -906,7 +906,24 @@ pub fn install(cx: &Ctx) -> Frame {
         out.extend(hits(&options.rows, &[Action::Toggle(Switch::KeepRecovery)]));
         y = widgets::footnote(&mut c, t, f, options.bottom, l.pick(texts::install::FLASH_SKYWARD_AGAIN_NOTE));
     }
+    // A package that names another phone is refused, unless this is turned
+    // on: the row says what that risks, and is tinted while it stands.
+    let mut row = Row::new(l.pick(texts::install::SKIP_DEVICE_CHECK))
+        .subtitle(l.pick(texts::install::SKIP_DEVICE_CHECK_NOTE))
+        .trail(Trail::Switch(cx.state.skip_device_check));
+    if cx.state.skip_device_check {
+        row = row.tint(t.pal.danger);
+    }
+    let unchecked = widgets::list(&mut c, t, f, y + t.m.card_gap, &[row]);
+    out.extend(hits(&unchecked.rows, &[Action::Toggle(Switch::SkipDeviceCheck)]));
+    let y = unchecked.bottom;
     Frame::new(t, fit(c, t, y), out, l.pick(texts::page::INSTALL), top)
+}
+
+/// What the phone is called where a page says a package is not for it:
+/// every name it answers to, as its own builds give it.
+fn called(cx: &Ctx) -> String {
+    fmt::list(cx.state.lang, cx.info.names.iter().map(String::as_str))
 }
 
 /// How installing from `source` is named: on the install page, and as the
@@ -1402,7 +1419,7 @@ fn finished(
             next.bottom
         }
         Outcome::Refused(r) => {
-            let reason = fmt::refusal(l, r, &cx.info.codename, source, cx.state.zone());
+            let reason = fmt::refusal(l, r, &called(cx), source, cx.state.zone());
             let y = widgets::list(c, t, f, top, &[standing(l.pick(installed::CANT_INSTALL), ORANGE, Icon::Install, &reason)]).bottom;
             // What the system asked for and did not go in leaves the phone
             // where it was, from which it may go back to the system.
@@ -1719,7 +1736,7 @@ pub fn restore_backup(cx: &Ctx) -> Frame {
                 facts.push((l.pick(texts::slot::TITLE), slot.letter().to_string()));
             }
             let y = widgets::info_card(&mut c, t, f, top, &facts);
-            if held.device != i.codename {
+            if !i.names.contains(&held.device) {
                 widgets::footnote(&mut c, t, f, y, &texts::backup::refused::other_phone(l, &held.device))
             } else {
                 let y = widgets::section(&mut c, t, f, y, l.pick(texts::restore::CONTENTS));
@@ -2459,7 +2476,7 @@ pub fn part_work(cx: &Ctx) -> Frame {
         None if work.asked => notes.push(l.pick(leaving).into()),
         None => notes.push(verb.hold_on(l)),
         Some(Err(stop)) => {
-            let (what, detail) = fmt::part_stop(l, stop, &cx.info.codename);
+            let (what, detail) = fmt::part_stop(l, stop, &called(cx));
             notes.push(what);
             notes.extend(detail);
         }

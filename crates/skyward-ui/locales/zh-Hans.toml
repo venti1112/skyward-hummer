@@ -715,6 +715,8 @@ verify_signatures = "验证刷机包签名"
 verify_signatures_note = "开启后，仅安装带有本机官方签名的刷机包。"
 flash_skyward_again = "自动重新刷入 Skyward"
 flash_skyward_again_note = "开启后，安装系统更新或刷机包时被覆盖的 recovery 分区将重新刷入 Skyward。"
+skip_device_check = "跳过机型校验"
+skip_device_check_note = "开启后不再核对安装包与备份是否属于本机，写入其他机型的内容可能导致手机无法开机。"
 
 [install.title]
 from_computer = "通过电脑安装"

@@ -720,6 +720,8 @@ verify_signatures = "Zip-Signaturen prüfen"
 verify_signatures_note = "Wenn aktiviert, werden nur Zips installiert, die mit den offiziellen Schlüsseln dieses Telefons signiert sind."
 flash_skyward_again = "Skyward erneut flashen"
 flash_skyward_again_note = "Wenn aktiviert, kommt Skyward zurück in die recovery-Partitionen, die ein Systemupdate oder ein flashbares Zip überschreibt."
+skip_device_check = "Geräteprüfung überspringen"
+skip_device_check_note = "Wenn eingeschaltet, wird ein Paket installiert, ohne zu prüfen, ob es für dieses Gerät bestimmt ist; ein Paket für ein anderes Gerät kann dieses unbrauchbar machen."
 
 [install.title]
 from_computer = "Vom Computer installieren"

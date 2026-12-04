@@ -105,11 +105,7 @@ impl App {
         let keep = if level0 > OPEN_AT { CLOSE_AT } else { OPEN_AT };
         let open = if scrim && !moved {
             false
-        } else if down && level > keep {
-            true
-        } else if moved && level0 > OPEN_AT && level + 0.02 >= level0 {
-            true
-        } else if speed >= fling {
+        } else if (down && level > keep) || (moved && level0 > OPEN_AT && level + 0.02 >= level0) || speed >= fling {
             true
         } else if speed <= -fling {
             false

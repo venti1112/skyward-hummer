@@ -320,6 +320,12 @@ pub struct Names {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Device {
     pub codename: String,
+    /// The other names the phone's own builds give it, which its update
+    /// and wipe packages name it by: OPPO's builds say the model code,
+    /// such as `OP60EBL1`, where the phone is known by a codename of its
+    /// own, and an older build may say another name again.
+    #[serde(default)]
+    pub aliases: Vec<String>,
     #[serde(default)]
     pub brand: String,
     #[serde(default)]
@@ -332,6 +338,14 @@ pub struct Device {
     /// System property that carries the vendor OS version.
     #[serde(default = "default_os_version_prop")]
     pub os_version_prop: String,
+}
+
+impl Device {
+    /// The names the phone answers to, its codename first: what a package
+    /// that is for it may call it, and what the pages call it.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.codename.as_str()).chain(self.aliases.iter().map(String::as_str))
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -533,10 +547,11 @@ fn default_module_sources() -> Vec<String> {
     vec!["vendor_boot".into(), "vendor_dlkm".into(), "vendor".into()]
 }
 
-/// The phone a device configuration is for, read on its own: the
+/// The names the phone a device configuration is for answers to, read on
+/// its own: the codename, and the names its own builds give it. The
 /// configuration a newer build of Skyward carries may hold what this build
 /// does not read.
-pub fn codename(text: &str) -> Result<String> {
+pub fn names(text: &str) -> Result<Vec<String>> {
     #[derive(Deserialize)]
     struct Named {
         device: NamedDevice,
@@ -544,9 +559,17 @@ pub fn codename(text: &str) -> Result<String> {
     #[derive(Deserialize)]
     struct NamedDevice {
         codename: String,
+        #[serde(default)]
+        aliases: Vec<String>,
     }
     let named: Named = toml::from_str(text).context("parse device config")?;
-    Ok(named.device.codename)
+    Ok(std::iter::once(named.device.codename).chain(named.device.aliases).collect())
+}
+
+/// The phone a device configuration is for, by its codename, read on its
+/// own.
+pub fn codename(text: &str) -> Result<String> {
+    names(text).map(|mut names| names.remove(0))
 }
 
 impl DeviceConfig {
@@ -559,6 +582,14 @@ impl DeviceConfig {
 
     pub fn parse(text: &str) -> Result<Self> {
         let cfg: DeviceConfig = toml::from_str(text).context("parse device config")?;
+        for name in &cfg.device.aliases {
+            // A package names the phones it is for with `|` between them,
+            // so a name of its own cannot hold one.
+            ensure!(
+                !name.is_empty() && !name.contains(char::is_whitespace) && !name.contains('|') && !name.contains('/'),
+                "[device] aliases: {name:?} is not a name a package may give the phone"
+            );
+        }
         for log in &cfg.wipe.logs {
             let path = Path::new(log);
             let plain = path.components().all(|c| matches!(c, std::path::Component::RootDir | std::path::Component::Normal(_)));
@@ -956,7 +987,21 @@ mod tests {
         let later = "[device]\ncodename = \"x\"\nab = \"no longer a switch\"\n[display]\nwidth = \"wide\"\n[aurora]\nnew = 1\n";
         assert!(DeviceConfig::parse(later).is_err());
         assert_eq!(codename(later).unwrap(), "x");
+        assert_eq!(names(later).unwrap(), ["x"], "no other name is given");
         assert!(codename("[display]\nwidth = 1440\n").is_err(), "a configuration that names no phone");
+    }
+
+    #[test]
+    fn a_phone_answers_to_its_codename_and_the_names_its_own_builds_give_it() {
+        let cfg = DeviceConfig::parse(include_str!("../../../devices/hummer.toml")).unwrap();
+        assert_eq!(cfg.device.names().collect::<Vec<_>>(), ["hummer", "OP60EBL1", "ossi"], "the codename first, then the model code and the name its recovery's build gives it");
+        assert_eq!(names(include_str!("../../../devices/hummer.toml")).unwrap(), ["hummer", "OP60EBL1", "ossi"]);
+        assert_eq!(names("[device]\ncodename = \"y\"\naliases = [\"OP1\"]\n").unwrap(), ["y", "OP1"]);
+        let with = |name: &str| DeviceConfig::parse(&format!("[device]\ncodename = \"x\"\naliases = [\"{name}\"]\n"));
+        assert!(with("OP60EBL1").is_ok());
+        for bad in ["", "OP 60", "OP|60", "OP/60"] {
+            assert!(with(bad).is_err(), "{bad:?} is not a name a package may give the phone");
+        }
     }
 
     #[test]

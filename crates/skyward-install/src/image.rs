@@ -656,7 +656,17 @@ pub(crate) mod samples {
     /// Skyward's recovery for the phone `codename` names, its device
     /// configuration naming it.
     pub fn skyward_for(codename: &str) -> Vec<u8> {
-        let config = format!("[device]\ncodename = \"{codename}\"\n");
+        skyward_named(codename, &[])
+    }
+
+    /// Skyward's recovery for the phone `codename` names, its device
+    /// configuration giving the other names `aliases` as well.
+    pub fn skyward_named(codename: &str, aliases: &[&str]) -> Vec<u8> {
+        let aliases = match aliases {
+            [] => String::new(),
+            names => format!("aliases = [{}]\n", names.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(", ")),
+        };
+        let config = format!("[device]\ncodename = \"{codename}\"\n{aliases}");
         let mut out = Vec::new();
         for (name, data) in [("init", &b""[..]), ("system/bin/recovery", b""), ("skyward/device.toml", config.as_bytes())] {
             let mut entry = cpio::NewcBuilder::new(name).mode(0o100644).write(out, data.len() as u32);
@@ -669,7 +679,7 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
-    use super::samples::{archive, boot_image, lz4_legacy, recovery, skyward_for};
+    use super::samples::{archive, boot_image, lz4_legacy, recovery, skyward_for, skyward_named};
     use super::*;
     use abootimg_oxide::binrw::BinWrite;
     use abootimg_oxide::VendorHeaderV4;
@@ -720,6 +730,8 @@ mod tests {
     fn skyward_carries_its_device_configuration() {
         let config = device_config(&mut Cursor::new(skyward_for("ishtar"))).unwrap().expect("Skyward carries one");
         assert_eq!(config, b"[device]\ncodename = \"ishtar\"\n");
+        let named = device_config(&mut Cursor::new(skyward_named("hummer", &["OP60EBL1"]))).unwrap().expect("Skyward carries one");
+        assert_eq!(named, b"[device]\ncodename = \"hummer\"\naliases = [\"OP60EBL1\"]\n", "the other names the phone's builds give it");
         assert!(is_skyward(&mut Cursor::new(skyward_for("ishtar"))).unwrap());
         assert_eq!(device_config(&mut Cursor::new(recovery(false))).unwrap(), None);
     }

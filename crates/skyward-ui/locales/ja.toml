@@ -715,6 +715,8 @@ verify_signatures = "zip の署名を検証"
 verify_signatures_note = "オンにすると、このデバイスの公式の鍵で署名された zip のみをインストールします。"
 flash_skyward_again = "Skyward を再フラッシュ"
 flash_skyward_again_note = "オンにすると、システムアップデートやフラッシュ用 zip で上書きされた recovery パーティションに、Skyward をもう一度フラッシュします。"
+skip_device_check = "機種チェックを省略"
+skip_device_check_note = "オンにすると、パッケージがこの機種用かどうかを確かめずにインストールします。別の機種用のパッケージを書き込むと、起動できなくなることがあります。"
 
 [install.title]
 from_computer = "パソコンからインストール"

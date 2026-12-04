@@ -622,6 +622,19 @@ mod tests {
     }
 
     #[test]
+    fn the_install_page_offers_to_leave_the_phone_check_out_off_until_turned_on() {
+        let (f, i) = (fonts(), info());
+        let mut app = opened(Screen::Install, &f, &i);
+        let offered = |app: &mut App| app.frame(&f, &i).hits.iter().any(|h| h.action == Action::Toggle(Switch::SkipDeviceCheck));
+        assert!(offered(&mut app), "on any phone, beside the other checks");
+        assert!(!app.state.skip_device_check, "a package is checked to be for this phone until turned off");
+        tap(&mut app, &f, &i, Action::Toggle(Switch::SkipDeviceCheck));
+        assert!(app.state.skip_device_check);
+        tap(&mut app, &f, &i, Action::Toggle(Switch::SkipDeviceCheck));
+        assert!(!app.state.skip_device_check, "and turned on again");
+    }
+
+    #[test]
     fn a_signature_being_checked_shows_how_far_and_leaving_stops_it() {
         let (f, i) = (fonts(), info());
         let mut app = sideloading(&f, &i);

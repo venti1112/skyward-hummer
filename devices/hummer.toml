@@ -1,5 +1,10 @@
 [device]
 codename = "hummer"
+# The names the phone's own builds give it, which its packages name it by,
+# besides the codename: the system installed on it says the model code
+# OP60EBL1, and the build its stock recovery comes from says ossi. An
+# update or wipe package that names any of them is for this phone.
+aliases = ["OP60EBL1", "ossi"]
 brand = "OnePlus"
 model = "OnePlus Ace 5 Pro"
 ab = true

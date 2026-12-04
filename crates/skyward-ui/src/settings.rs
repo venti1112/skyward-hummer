@@ -76,6 +76,8 @@ pub struct Install {
     /// Skyward goes back into the recovery partitions an install writes
     /// over.
     pub keep_recovery: bool,
+    /// A package is installed without being checked to be for this phone.
+    pub skip_device_check: bool,
 }
 
 /// What a backup takes and where it goes.
@@ -142,7 +144,11 @@ impl Settings {
             file_transfer: state.file_transfer,
             remember_wifi: state.remember_wifi,
             auto_wifi: state.auto_wifi,
-            install: Install { check_signature: state.check_signature, keep_recovery: state.keep_recovery },
+            install: Install {
+                check_signature: state.check_signature,
+                keep_recovery: state.keep_recovery,
+                skip_device_check: state.skip_device_check,
+            },
             backup: Backup {
                 parts: names(&state.backup, &PARTS),
                 to: match state.backup_to {
@@ -209,6 +215,7 @@ impl Settings {
         state.auto_wifi = self.auto_wifi;
         state.check_signature = self.install.check_signature;
         state.keep_recovery = self.install.keep_recovery;
+        state.skip_device_check = self.install.skip_device_check;
         state.backup = picked(&self.backup.parts, &PARTS);
         match self.backup.to.as_str() {
             STORAGE => state.backup_to = Place::Storage,

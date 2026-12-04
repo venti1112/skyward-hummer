@@ -345,6 +345,19 @@ mod tests {
     }
 
     #[test]
+    fn a_backup_made_under_another_of_the_phones_names_is_restored_here() {
+        let (f, _) = (fonts(), info());
+        let i = skyward_info::DeviceInfo { names: vec!["ishtar".into(), "OP60EBL1".into()], ..info() };
+        let mut app = opened(Screen::Restore, &f, &i);
+        let mut named = found(Place::Storage, 1_792_348_260, [true; 5]);
+        named.held.as_mut().unwrap().device = "OP60EBL1".into();
+        app.set_backups(vec![named]);
+        tap(&mut app, &f, &i, Action::OpenBackup(0));
+        let actions: Vec<Action> = app.frame(&f, &i).hits.iter().map(|h| h.action).collect();
+        assert!(actions.contains(&Action::Confirm(Confirm::Restore)), "the model code its own build gives it: {actions:?}");
+    }
+
+    #[test]
     fn a_backup_is_deleted_once_a_swipe_confirms_it() {
         let (f, i) = (fonts(), info());
         let mut app = opened(Screen::Restore, &f, &i);

@@ -43,6 +43,9 @@ pub enum Switch {
     /// Run a zip's install script only if the zip was signed with one of
     /// the phone's update keys.
     Signature,
+    /// Install a package whatever phone it names, without checking that it
+    /// is for this one.
+    SkipDeviceCheck,
     /// Write Skyward back into the recovery partitions an install writes
     /// over.
     KeepRecovery,
@@ -546,12 +549,13 @@ mod tests {
         let mut app = opened(Screen::Settings, &f, &i);
         tap(&mut app, &f, &i, Action::Toggle(Switch::Vibrate));
         app.state.check_signature = true;
+        app.state.skip_device_check = true;
         app.state.backup_to = Place::UsbDrive;
         app.state.logs_to = 1;
         let kept = app.settings();
         let mut next = App::new(Screen::Home, W, H, PPD);
         next.take_settings(Some(&kept), None);
-        assert!(!next.state.vibrate && next.state.check_signature);
+        assert!(!next.state.vibrate && next.state.check_signature && next.state.skip_device_check);
         assert_eq!((next.state.backup_to, next.state.logs_to), (Place::UsbDrive, 1));
     }
 

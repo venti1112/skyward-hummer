@@ -23,7 +23,7 @@ use skyward_block::{fstab, mount, probe};
 use skyward_config::{DeviceConfig, Service};
 use skyward_crypto::data::{Closed, Opened};
 use skyward_install::asked::{self, Needs};
-use skyward_install::{Detach, Installer, Options};
+use skyward_install::{Detach, Installer, Options, PhoneCheck};
 use skyward_sys::bcb::{self, Work, REFORMATS};
 use skyward_sys::control::{Control, Request};
 use skyward_sys::Power;
@@ -751,8 +751,9 @@ struct Pending {
     retry: bool,
 }
 
-/// Start installing the package the system asked for.
-fn install_asked(programs: &[Service], app: &App, pending: Pending) -> Result<Installer> {
+/// Start installing the package the system asked for, checked against the
+/// names the phone `names` answers to.
+fn install_asked(programs: &[Service], app: &App, names: &[String], pending: Pending) -> Result<Installer> {
     if pending.needs == Needs::Cache {
         let cache = wipe::cache()?.context("the phone has no cache partition")?;
         let at = Path::new(&cache.mount_point);
@@ -761,7 +762,7 @@ fn install_asked(programs: &[Service], app: &App, pending: Pending) -> Result<In
             mount::mount_ro(Path::new(&fstab::device(&cache)?), at)?;
         }
     }
-    Installer::asked(pending.package, pending.retry, detach(programs.to_vec()), install_options(app))
+    Installer::asked(pending.package, pending.retry, detach(programs.to_vec()), install_options(app, names))
 }
 
 /// Where a reboot rescue asked for goes: the target, and whether it is
@@ -1067,10 +1068,20 @@ fn detach(services: Vec<Service>) -> Detach {
 
 /// What an install does besides installing, as the install page's switches
 /// are set: puts Skyward back into the recovery partitions it writes over,
-/// on a phone that has them, and checks a zip's signature before its
-/// install script runs.
-fn install_options(app: &App) -> Options {
-    Options { keep: app.state.keep_recovery && app.state.recovery_partitions, signed: app.state.check_signature }
+/// on a phone that has them, checks a zip's signature before its install
+/// script runs, and checks that a package is for this phone, by the names
+/// it answers to, unless that check was turned off.
+fn install_options(app: &App, names: &[String]) -> Options {
+    Options { keep: app.state.keep_recovery && app.state.recovery_partitions, signed: app.state.check_signature, phone: phone_check(app, names) }
+}
+
+/// What a package that says which phones it is for is checked against, as
+/// the switch that turns the check off is set.
+fn phone_check(app: &App, names: &[String]) -> PhoneCheck {
+    match app.state.skip_device_check {
+        true => PhoneCheck::Unchecked,
+        false => PhoneCheck::Named(names.to_vec()),
+    }
 }
 
 /// How often the WLAN page scans while it shows.
@@ -1572,12 +1583,12 @@ impl<'a> Pages<'a> {
             }
             Work::Sideload { .. } => {
                 self.app.start_sideload();
-                self.installer = Some(Installer::start(detach(self.programs.to_vec()), install_options(&self.app))?);
+                self.installer = Some(Installer::start(detach(self.programs.to_vec()), install_options(&self.app, &self.info.names))?);
                 self.sideloading = true;
             }
             Work::Rescue => {
                 self.app.start_rescue();
-                self.installer = Some(Installer::rescue(detach(self.programs.to_vec()), install_options(&self.app))?);
+                self.installer = Some(Installer::rescue(detach(self.programs.to_vec()), install_options(&self.app, &self.info.names))?);
                 self.sideloading = true;
             }
             Work::Update(update) => {
@@ -1598,13 +1609,14 @@ impl<'a> Pages<'a> {
                             self.decryptor = Some(Decryptor::start(decrypt::Job::Open)?);
                             self.pending = Some(wanted);
                         }
-                        Needs::Nothing | Needs::Cache => self.installer = Some(install_asked(self.programs, &self.app, wanted)?),
+                        Needs::Nothing | Needs::Cache => self.installer = Some(install_asked(self.programs, &self.app, &self.info.names, wanted)?),
                     }
                 }
             }
             Work::WipeAb { package_size } => {
                 self.app.part_work_started(PartKind::Disable, true);
-                self.part_worker = Some(partwork::Worker::start(partwork::Task::Disable { package_size: *package_size })?);
+                let phone = phone_check(&self.app, &self.info.names);
+                self.part_worker = Some(partwork::Worker::start(partwork::Task::Disable { package_size: *package_size, phone })?);
             }
             Work::UnshareBlocks => {
                 let slot = skyward_vab::current_slot()?.context("not an A/B phone")?;
@@ -2620,7 +2632,7 @@ impl Pages<'_> {
                     self.app.asked_locked(user, now);
                     self.pending = Some(wanted);
                 }
-                _ => self.installer = Some(install_asked(self.programs, &self.app, wanted)?),
+                _ => self.installer = Some(install_asked(self.programs, &self.app, &self.info.names, wanted)?),
             }
         }
         Ok(())
@@ -2757,18 +2769,18 @@ impl Pages<'_> {
             }
             Effect::Sideload => {
                 if self.may_install(now)? {
-                    self.installer = Some(Installer::start(detach(self.programs.to_vec()), install_options(&self.app))?);
+                    self.installer = Some(Installer::start(detach(self.programs.to_vec()), install_options(&self.app, &self.info.names))?);
                     self.sideloading = true;
                 }
             }
             Effect::InstallFile(place, path) => {
                 if self.may_install(now)? {
-                    self.installer = Some(Installer::open(in_place(place, &path), detach(self.programs.to_vec()), install_options(&self.app))?);
+                    self.installer = Some(Installer::open(in_place(place, &path), detach(self.programs.to_vec()), install_options(&self.app, &self.info.names))?);
                 }
             }
             Effect::InstallPath(path) => {
                 if self.may_install(now)? {
-                    self.installer = Some(Installer::open(PathBuf::from(path), detach(self.programs.to_vec()), install_options(&self.app))?);
+                    self.installer = Some(Installer::open(PathBuf::from(path), detach(self.programs.to_vec()), install_options(&self.app, &self.info.names))?);
                 }
             }
             Effect::Flash { partition, place, pick } => {
@@ -2961,7 +2973,8 @@ impl Pages<'_> {
                 ensure!(self.installer.is_none(), "an installer is running already");
                 skyward_sys::kmsg(&format!("updating Skyward to {}", build.name))?;
                 let path = Path::new(skyward_sys::RUN).join(&build.name);
-                let task = updates::Task::UpdateSkyward { build, codename: cfg.device.codename.clone(), path };
+                let phone = phone_check(&self.app, &self.info.names);
+                let task = updates::Task::UpdateSkyward { build, phone, path };
                 self.skyward_updater = Some(updates::Worker::start(task, self.servers.clone())?);
             }
             Effect::StopSkywardUpdate => self.skyward_updater.as_ref().context("Skyward is not being updated")?.stop(),
@@ -3286,7 +3299,7 @@ impl Pages<'_> {
         let task = backup::RestoreTask {
             folder: backups_in(place).join(name),
             parts,
-            device: self.cfg.device.codename.clone(),
+            phone: phone_check(&self.app, &self.info.names),
             android: self.info.android.clone(),
             skipped: self.cfg.backup.data_skipped.clone(),
             detach: detach(self.programs.to_vec()),

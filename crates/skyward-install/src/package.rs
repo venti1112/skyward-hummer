@@ -121,12 +121,49 @@ fn text<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<String> {
     Ok(s)
 }
 
+/// What a package that says which phones it is for is checked against: the
+/// names this phone answers to, or none where the screen asked for the
+/// check to be left out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PhoneCheck {
+    /// The names the phone answers to: its codename, and the names its own
+    /// builds give it, which its packages name it by.
+    Named(Vec<String>),
+    /// The screen asked for no check, and a package goes in whatever phone
+    /// it names: only for what the user is sure is for this phone.
+    Unchecked,
+}
+
+impl PhoneCheck {
+    /// Whether `name` is one the phone answers to, or no check is made.
+    pub fn knows(&self, name: &str) -> bool {
+        match self {
+            PhoneCheck::Named(names) => names.iter().any(|n| n == name),
+            PhoneCheck::Unchecked => true,
+        }
+    }
+
+    /// Whether a package that names `devices`, `|`-separated as its
+    /// metadata writes them, is for this phone.
+    pub fn allows(&self, devices: &str) -> bool {
+        devices.split('|').any(|name| self.knows(name.trim()))
+    }
+
+    /// The names the phone is checked by, as a log or a message says them.
+    pub fn said(&self) -> String {
+        match self {
+            PhoneCheck::Named(names) => names.join(", "),
+            PhoneCheck::Unchecked => "any phone".into(),
+        }
+    }
+}
+
 /// What the phone is, and the system installed on it now when its
 /// partitions could be read.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Phone {
-    /// ro.product.device
-    pub device: String,
+    /// What a package that says which phones it is for is checked against.
+    pub against: PhoneCheck,
     /// ro.serialno
     pub serial: String,
     pub installed: Option<Build>,
@@ -149,7 +186,7 @@ pub fn check(update: &Update, phone: &Phone) -> Result<(), Refusal> {
         return Err(Refusal::NotAb(kind.to_string()));
     }
     let devices = m.get("pre-device").unwrap_or_default();
-    if !listed(&phone.device, devices) {
+    if !phone.against.allows(devices) {
         return Err(Refusal::OtherDevice(devices.to_string()));
     }
     if let Some(serials) = m.get("serialno")
@@ -211,7 +248,7 @@ METADATA_SIZE=1024
 
     fn phone() -> Phone {
         Phone {
-            device: "ishtar".into(),
+            against: PhoneCheck::Named(vec!["ishtar".into()]),
             serial: "2674dc3e".into(),
             installed: Some(Build { timestamp: 1_778_243_655, security_patch: "2026-04-01".into() }),
         }
@@ -253,6 +290,28 @@ METADATA_SIZE=1024
         assert_eq!(check(&update_with(&ours, PROPERTIES_TEXT), &phone()), Ok(()));
         let block = METADATA_TEXT.replace("ota-type=AB", "ota-type=BLOCK");
         assert_eq!(check(&update_with(&block, PROPERTIES_TEXT), &phone()), Err(Refusal::NotAb("BLOCK".into())));
+    }
+
+    #[test]
+    fn a_phone_answers_to_the_names_its_own_builds_give_it() {
+        // The Ace 5 Pro's own builds say OP60EBL1, where Skyward knows the
+        // phone as hummer.
+        let named = Phone { against: PhoneCheck::Named(vec!["hummer".into(), "OP60EBL1".into()]), ..phone() };
+        for name in ["hummer", "OP60EBL1"] {
+            let package = METADATA_TEXT.replace("pre-device=ishtar", &format!("pre-device={name}"));
+            assert_eq!(check(&update_with(&package, PROPERTIES_TEXT), &named), Ok(()), "{name}");
+        }
+        let other = METADATA_TEXT.replace("pre-device=ishtar", "pre-device=ossi");
+        assert_eq!(check(&update_with(&other, PROPERTIES_TEXT), &named), Err(Refusal::OtherDevice("ossi".into())));
+    }
+
+    #[test]
+    fn a_check_the_screen_left_out_takes_a_package_for_any_phone() {
+        let unchecked = Phone { against: PhoneCheck::Unchecked, ..phone() };
+        let other = METADATA_TEXT.replace("pre-device=ishtar", "pre-device=nezha");
+        assert_eq!(check(&update_with(&other, PROPERTIES_TEXT), &unchecked), Ok(()));
+        assert!(PhoneCheck::Unchecked.knows("anything"));
+        assert!(!PhoneCheck::Named(vec!["hummer".into()]).knows("OP60EBL1"), "a name it does not answer to");
     }
 
     #[test]

@@ -29,6 +29,10 @@ const SYS_BLOCK: &str = "/sys/class/block";
 pub struct DeviceInfo {
     pub model: String,
     pub codename: String,
+    /// Every name the phone answers to, its codename first: the names its
+    /// own builds give it, which its packages name it by, and the one the
+    /// build the recovery runs from gives it.
+    pub names: Vec<String>,
     pub soc: Option<skyward_config::Names>,
     pub cpu: Cpu,
     /// `MemTotal` in KiB.
@@ -161,6 +165,7 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         // system whose partitions are not mounted.
         model: system.get("ro.product.marketname").unwrap_or_else(|| cfg.device.model.clone()),
         codename: cfg.device.codename.clone(),
+        names: answers_to(cfg),
         soc: cfg.device.soc.clone(),
         cpu: cpu(Path::new(CPU))?,
         ram_kib: mem_total(&read("/proc/meminfo")?)?,
@@ -178,6 +183,19 @@ pub fn collect_with(cfg: &DeviceConfig, battery: Option<Battery>) -> Result<Devi
         snapshot: skyward_vab::snapshot_state()?,
         boot: Boot { unlocked, verified: skyward_block::boot_param("androidboot.verifiedbootstate")? },
     })
+}
+
+/// The names the phone answers to, its codename first: the names its own
+/// builds give it, as its configuration lists them, and the one the build
+/// the recovery runs from gives it, which may be another name again.
+fn answers_to(cfg: &DeviceConfig) -> Vec<String> {
+    let mut names: Vec<String> = cfg.device.names().map(str::to_string).collect();
+    if let Some(name) = prop("ro.product.device").filter(|name| !name.is_empty())
+        && !names.contains(&name)
+    {
+        names.push(name);
+    }
+    names
 }
 
 /// The property Android keeps its time zone under, by the zone's name in
