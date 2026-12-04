@@ -45,9 +45,13 @@ pub struct Update {
 }
 
 impl Update {
-    /// The version the package installs, as its build names it.
+    /// The version the package installs, as its maker names it: OPPO and
+    /// OnePlus give the name people know it by, where the build's own
+    /// incremental name is a string of hashes. A package that gives no
+    /// name of its own still shows that incremental name.
     pub fn version(&self) -> Option<&str> {
-        self.metadata.get("post-build-incremental")
+        let m = &self.metadata;
+        m.get("version_name_show").or_else(|| m.get("version_name")).or_else(|| m.get("post-build-incremental"))
     }
 
     /// Whether the system it installs needs all user data erased before it
@@ -332,6 +336,22 @@ METADATA_SIZE=1024
         );
         let allowed = format!("{}spl-downgrade=yes\n", METADATA_TEXT.replace("2026-06-01", "2026-03-01"));
         assert_eq!(check(&update_with(&allowed, PROPERTIES_TEXT), &phone()), Ok(()));
+    }
+
+    #[test]
+    fn the_version_shown_is_the_one_the_maker_gives_it() {
+        // What OnePlus's full package for the Ace 5 Pro really says.
+        let base = "\
+ota-type=AB
+pre-device=OP60EBL1
+post-build=OnePlus/PKR110/OP60EBL1:17/AP3A.240617.008/V.33b0c14-cf643a-d39add:user/release-keys
+post-build-incremental=V.33b0c14-cf643a-d39add
+";
+        assert_eq!(update_with(base, PROPERTIES_TEXT).version(), Some("V.33b0c14-cf643a-d39add"), "with no name of its own, a package shows its incremental name");
+        let named = format!("{base}version_name=PKR110_17.0.0.101(CN01)\n");
+        assert_eq!(update_with(&named, PROPERTIES_TEXT).version(), Some("PKR110_17.0.0.101(CN01)"));
+        let shown = format!("{named}version_name_show=17.0.0.101\n");
+        assert_eq!(update_with(&shown, PROPERTIES_TEXT).version(), Some("17.0.0.101"), "the name meant to be shown comes first");
     }
 
     #[test]
