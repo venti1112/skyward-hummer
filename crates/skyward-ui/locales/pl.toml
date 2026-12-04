@@ -402,6 +402,8 @@ changed_sent = "Plik zmienił się podczas wysyłania. Wyślij go ponownie."
 changed_read = "Plik zmienił się podczas odczytu. Wybierz go ponownie."
 
 [wlan]
+auto_connect = "Połącz przy starcie"
+auto_connect_note = "Z zapisanym hasłem łączy się przy starcie z najsilniejszą zapamiętaną siecią."
 turn_on_note = "Gdy włączone, aktualizacje systemu i nowe wersje Skyward można pobierać przez Wi-Fi."
 cant_turn_on = "Nie udało się włączyć Wi-Fi: {why}"
 turning_on_wlan = "Włączanie Wi-Fi"

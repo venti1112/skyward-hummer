@@ -2773,7 +2773,14 @@ pub fn wlan(cx: &Ctx) -> Frame {
     let on = !matches!(w.power, Power::Off | Power::Failed(_));
     let switch = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::page::WLAN)).trail(Trail::Switch(on))]);
     out.extend(hits(&switch.rows, &[Action::Toggle(Switch::Wlan)]));
-    let mut y = switch.bottom;
+    // A remembered network joins itself at the next start, where the switch
+    // for it is on and one has a password kept.
+    let auto = Row::new(l.pick(texts::wlan::AUTO_CONNECT))
+        .subtitle(l.pick(texts::wlan::AUTO_CONNECT_NOTE))
+        .trail(Trail::Switch(s.auto_wifi));
+    let auto = widgets::list(&mut c, t, f, switch.bottom + t.m.card_gap, &[auto]);
+    out.extend(hits(&auto.rows, &[Action::Toggle(Switch::AutoWifi)]));
+    let mut y = auto.bottom;
     match &w.power {
         Power::Off => y = widgets::footnote(&mut c, t, f, y, l.pick(texts::wlan::TURN_ON_NOTE)),
         Power::Failed(why) => y = widgets::footnote(&mut c, t, f, y, &texts::wlan::cant_turn_on(l, why)),

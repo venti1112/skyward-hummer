@@ -72,6 +72,8 @@ pub enum Command {
     Scan,
     Join { ssid: Vec<u8>, name: String, security: Security, password: String },
     Leave,
+    /// Forget the network `ssid`, so it is never joined by itself again.
+    Forget { ssid: Vec<u8> },
 }
 
 /// What comes to the thread: a command, how asking for an address went,
@@ -108,18 +110,21 @@ impl Worker {
     /// Start the thread, with the WLAN off. `modules` are the folders the
     /// driver's modules are found in, `libraries` the bundle of the vendor
     /// interface's libraries, and `servers` where the DNS servers the
-    /// network gives are kept for whoever looks names up.
+    /// network gives are kept for whoever looks names up. `auto` says
+    /// whether a network remembered joins itself as the WLAN comes up.
     pub fn start(
         cfg: Config,
         modules: Vec<PathBuf>,
         libraries: Option<PathBuf>,
         servers: Servers,
         saved: Vec<crate::wifi::Saved>,
+        auto: bool,
     ) -> Result<Worker> {
         let (inbox, asked) = worker::telling().context("make the WLAN thread's inbox")?;
         let back = inbox.clone();
         let worker = worker::Worker::start("wlan", move |tell| {
-            let mut s = Station { cfg, modules, libraries, servers, state: Wlan::default(), running: None, saved, auto: false, back, tell };
+            let mut s =
+                Station { cfg, modules, libraries, servers, state: Wlan::default(), running: None, saved, auto: false, auto_on: auto, back, tell };
             s.run(&asked);
         })?;
         Ok(Worker { inbox, worker })
@@ -217,6 +222,9 @@ struct Station {
     /// them is still to join as the WLAN comes up.
     saved: Vec<crate::wifi::Saved>,
     auto: bool,
+    /// Whether the settings let a remembered network join as the WLAN comes
+    /// up.
+    auto_on: bool,
     /// What a thread asking for an address, or looking how far the
     /// network reaches, answers to: the thread's own inbox.
     back: Teller<Inbox>,
@@ -292,6 +300,7 @@ impl Station {
                 }
                 self.state.joined = None;
             }
+            Command::Forget { ssid } => self.saved.retain(|s| s.ssid != ssid),
         }
     }
 
@@ -299,8 +308,9 @@ impl Station {
         if self.running.is_some() {
             return;
         }
-        // A network remembered joins itself once the WLAN has come up.
-        self.auto = !self.saved.is_empty();
+        // A network remembered joins itself once the WLAN has come up,
+        // where the settings say it may.
+        self.auto = self.auto_on && !self.saved.is_empty();
         self.state.power = Power::Starting;
         self.tell.tell(Report::Wlan(self.state.clone()));
         match self.start() {

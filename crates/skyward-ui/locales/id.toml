@@ -393,6 +393,8 @@ changed_sent = "File berubah saat dikirim. Kirim lagi."
 changed_read = "File berubah saat dibaca. Pilih lagi."
 
 [wlan]
+auto_connect = "Sambung saat mulai"
+auto_connect_note = "Dengan kata sandi tersimpan, menyambung ke jaringan terkuat yang diingat saat mulai."
 turn_on_note = "Jika aktif, update sistem dan versi baru Skyward dapat didownload melalui Wi-Fi."
 cant_turn_on = "Tidak dapat mengaktifkan Wi-Fi: {why}"
 turning_on_wlan = "Mengaktifkan Wi-Fi"

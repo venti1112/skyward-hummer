@@ -153,10 +153,26 @@ mod tests {
         assert_eq!(fmt::wlan_value(Lang::Hans, app.state.wlan.as_ref().unwrap()), "Skyward");
         tap(&mut app, &f, &i, Action::OpenJoined);
         assert_eq!(app.screen(), Screen::WlanNetwork);
-        assert_eq!(tap(&mut app, &f, &i, Action::LeaveNetwork), vec![Effect::LeaveWlan]);
+        assert_eq!(
+            tap(&mut app, &f, &i, Action::LeaveNetwork),
+            vec![Effect::LeaveWlan, Effect::ForgetNetwork { ssid: b"Skyward".to_vec() }],
+            "forgetting it forgets the password kept for it"
+        );
         assert_eq!(app.screen(), Screen::Wlan);
         assert_eq!(tap(&mut app, &f, &i, Action::Toggle(Switch::Wlan)), vec![Effect::Wlan(false)]);
         assert_eq!(app.state.wlan, Some(Wlan::default()));
+    }
+
+    #[test]
+    fn the_wlan_page_can_leave_a_remembered_network_to_join_at_start() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Home, W, H, PPD);
+        app.state.wlan = Some(Wlan::default());
+        assert!(app.act(Action::Open(Screen::Wlan), 0).is_empty());
+        assert!(app.state.auto_wifi, "on until turned off");
+        assert!(tap(&mut app, &f, &i, Action::Toggle(Switch::AutoWifi)).is_empty());
+        assert!(!app.state.auto_wifi);
+        assert!(!app.settings().auto_wifi, "kept for the next start");
     }
 
     #[test]

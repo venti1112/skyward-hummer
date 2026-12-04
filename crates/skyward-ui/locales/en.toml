@@ -458,6 +458,8 @@ changed_sent = "The file changed while it was sent. Send it again."
 changed_read = "The file changed while it was read. Choose it again."
 
 [wlan]
+auto_connect = "Connect at startup"
+auto_connect_note = "With a saved password, joins the strongest remembered network when the recovery starts."
 turn_on_note = "When on, system updates and new versions of Skyward can download over Wi-Fi."
 cant_turn_on = "Couldn't turn on Wi-Fi: {why}"
 turning_on_wlan = "Turning on Wi-Fi"

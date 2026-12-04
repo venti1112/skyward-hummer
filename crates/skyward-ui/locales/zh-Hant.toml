@@ -393,6 +393,8 @@ changed_sent = "檔案在傳送過程中被修改，請重新傳送。"
 changed_read = "檔案在讀取過程中被修改，請重新選擇。"
 
 [wlan]
+auto_connect = "開機自動連線"
+auto_connect_note = "有儲存的密碼時，開機自動連線訊號最強的已儲存網路。"
 turn_on_note = "開啟後，可連接 Wi-Fi 下載系統更新和 Skyward 新版本。"
 cant_turn_on = "無法開啟 Wi-Fi：{why}"
 turning_on_wlan = "正在開啟 Wi-Fi"

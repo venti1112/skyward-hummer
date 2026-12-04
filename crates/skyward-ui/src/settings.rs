@@ -59,6 +59,8 @@ pub struct Settings {
     /// A Wi-Fi password typed is kept for the starts to come.
     #[serde(default)]
     pub remember_wifi: bool,
+    /// The WLAN joins a remembered network as the recovery starts.
+    pub auto_wifi: bool,
     pub install: Install,
     pub backup: Backup,
     pub logs: Logs,
@@ -139,6 +141,7 @@ impl Settings {
             vibration: state.vibration,
             file_transfer: state.file_transfer,
             remember_wifi: state.remember_wifi,
+            auto_wifi: state.auto_wifi,
             install: Install { check_signature: state.check_signature, keep_recovery: state.keep_recovery },
             backup: Backup {
                 parts: names(&state.backup, &PARTS),
@@ -203,6 +206,7 @@ impl Settings {
         }
         state.file_transfer = self.file_transfer;
         state.remember_wifi = self.remember_wifi;
+        state.auto_wifi = self.auto_wifi;
         state.check_signature = self.install.check_signature;
         state.keep_recovery = self.install.keep_recovery;
         state.backup = picked(&self.backup.parts, &PARTS);
@@ -393,6 +397,11 @@ mod tests {
         assert!(state.dark && state.compress);
         assert_eq!(Settings::of(&state), Settings { dark: true, backup: Backup { compress: true, ..Backup::default() }, ..Settings::default() });
         assert!(!state.language_chosen);
+        assert!(state.auto_wifi, "a remembered network joins at start where the file says nothing");
+        let off = Settings::read(r#"{ "auto_wifi": false }"#).unwrap();
+        let mut state = State::default();
+        off.apply(&mut state);
+        assert!(!state.auto_wifi);
         assert!(Settings::read("dark = true").is_err(), "not JSON");
     }
 

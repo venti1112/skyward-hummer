@@ -90,6 +90,7 @@ impl App {
                     Switch::KeepRecovery => &mut self.state.keep_recovery,
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::RememberWifi => &mut self.state.remember_wifi,
+                    Switch::AutoWifi => &mut self.state.auto_wifi,
                     Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
                 };
                 *on = !*on;
@@ -551,8 +552,14 @@ impl App {
                 }
             }
             Action::LeaveNetwork => {
+                let ssid = self.state.details.as_ref().map(|n| n.ssid.clone());
                 let mut fx = self.back(now);
                 fx.push(Effect::LeaveWlan);
+                // Forgetting the network forgets its kept password too, so
+                // no later start joins it by itself.
+                if let Some(ssid) = ssid {
+                    fx.push(Effect::ForgetNetwork { ssid });
+                }
                 return fx;
             }
             Action::Rescan => return vec![Effect::ScanWlan],

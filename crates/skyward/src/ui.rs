@@ -1672,11 +1672,13 @@ impl<'a> Pages<'a> {
             });
             // A network the user asked to remember joins itself as the WLAN
             // comes up, so the WLAN is turned on for it: the page needs
-            // nothing told.
+            // nothing told. Only where the settings let it, and one has a
+            // password kept.
             let saved = wifi::read();
+            let auto = self.app.state.auto_wifi;
             self.app.set_wifi_saved(saved.len());
-            self.wlan = Some(wlan::Worker::start(w.clone(), modules, libraries, self.servers.clone(), saved.clone())?);
-            if !saved.is_empty() {
+            self.wlan = Some(wlan::Worker::start(w.clone(), modules, libraries, self.servers.clone(), saved.clone(), auto)?);
+            if auto && !saved.is_empty() {
                 self.wlan.as_ref().expect("just started").send(wlan::Command::On);
             }
         }
@@ -2920,6 +2922,27 @@ impl Pages<'_> {
             Effect::LeaveWlan => {
                 self.remember_wifi = None;
                 wlan_worker(&self.wlan)?.send(wlan::Command::Leave)
+            }
+            // Forgetting a network takes its kept password with it, so no
+            // later start joins it by itself.
+            Effect::ForgetNetwork { ssid } => {
+                if self.remember_wifi.as_ref().is_some_and(|r| r.ssid == ssid) {
+                    self.remember_wifi = None;
+                }
+                if let Some(w) = &self.wlan {
+                    w.send(wlan::Command::Forget { ssid: ssid.clone() });
+                }
+                match wifi::forget_network(&ssid) {
+                    Ok(saved) => {
+                        let _ = skyward_sys::kmsg("the network is forgotten, password and all");
+                        self.app.set_wifi_saved(saved.len());
+                    }
+                    Err(e) => {
+                        let why = format!("{e:#}");
+                        let _ = skyward_sys::kmsg(&format!("the network was not forgotten: {why}"));
+                        self.app.report(&why, now);
+                    }
+                }
             }
             Effect::CheckUpdate => self.check_update()?,
             Effect::Download(release) => self.download(release, now)?,

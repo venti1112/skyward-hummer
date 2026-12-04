@@ -399,6 +399,8 @@ changed_sent = "Il file è cambiato durante l'invio. Invialo di nuovo."
 changed_read = "Il file è cambiato durante la lettura. Sceglilo di nuovo."
 
 [wlan]
+auto_connect = "Connetti all'avvio"
+auto_connect_note = "Con una password salvata, si collega all'avvio alla rete memorizzata più forte."
 turn_on_note = "Se attivo, gli aggiornamenti di sistema e le nuove versioni di Skyward possono essere scaricati tramite Wi-Fi."
 cant_turn_on = "Impossibile attivare il Wi-Fi: {why}"
 turning_on_wlan = "Attivazione Wi-Fi in corso"

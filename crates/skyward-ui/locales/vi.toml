@@ -396,6 +396,8 @@ changed_sent = "Tệp đã thay đổi trong lúc gửi. Hãy gửi lại."
 changed_read = "Tệp đã thay đổi trong lúc đọc. Hãy chọn lại."
 
 [wlan]
+auto_connect = "Kết nối khi khởi động"
+auto_connect_note = "Khi có mật khẩu đã lưu, tự kết nối với mạng đã ghi nhớ mạnh nhất lúc khởi động."
 turn_on_note = "Khi bật, có thể tải bản cập nhật hệ thống và phiên bản mới của Skyward qua Wi-Fi."
 cant_turn_on = "Không bật được Wi-Fi: {why}"
 turning_on_wlan = "Đang bật Wi-Fi"

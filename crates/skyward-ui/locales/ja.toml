@@ -393,6 +393,8 @@ changed_sent = "送信中にファイルが変更されました。もう一度�
 changed_read = "読み取り中にファイルが変更されました。もう一度選択してください。"
 
 [wlan]
+auto_connect = "起動時に接続"
+auto_connect_note = "保存したパスワードがある場合、起動時に最も電波の強い保存済みネットワークへ接続します。"
 turn_on_note = "オンにすると、システムアップデートと Skyward の新しいバージョンを Wi-Fi でダウンロードできます。"
 cant_turn_on = "Wi-Fi をオンにできませんでした：{why}"
 turning_on_wlan = "Wi-Fi をオンにしています"

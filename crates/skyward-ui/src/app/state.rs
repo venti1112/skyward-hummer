@@ -194,6 +194,9 @@ pub struct State {
     /// and how many networks are kept already.
     pub remember_wifi: bool,
     pub wifi_saved: usize,
+    /// The WLAN joins a remembered network as the recovery starts, where
+    /// one has a password kept.
+    pub auto_wifi: bool,
     /// Where an update the system installed stands, as the runtime last
     /// read it.
     pub update: Standing,
@@ -309,6 +312,7 @@ impl Default for State {
             kept_lock: false,
             remember_wifi: false,
             wifi_saved: 0,
+            auto_wifi: true,
             update: Standing::None,
             wlan: None,
             joining: None,

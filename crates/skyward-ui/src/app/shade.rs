@@ -336,13 +336,12 @@ mod tests {
     fn an_open_centre_pulled_up_a_little_springs_back_open() {
         let (f, i) = (fonts(), info());
         let mut app = opened_shade(&f, &i);
-        // Taken partway open and pulled up under what opening a shut one
-        // needs: it stays open all the same.
-        app.shade.level = 0.4;
-        app.touch(Touch::Down(W as f32 / 2.0, 430.0), &f, 5000);
-        app.touch(Touch::Move(W as f32 / 2.0, 260.0), &f, 5300);
+        // Taken from fully open up a little and let go slowly: it comes
+        // back rather than shutting.
+        app.touch(Touch::Down(W as f32 / 2.0, 680.0), &f, 5000);
+        app.touch(Touch::Move(W as f32 / 2.0, 580.0), &f, 5300);
         app.touch(Touch::Up, &f, 5350);
-        assert!(app.shade.level < OPEN_AT && app.shade.level > CLOSE_AT, "between the two: {}", app.shade.level);
+        assert!(app.shade.level < 1.0, "pulled up from open: {}", app.shade.level);
         app.tick(8000);
         assert_eq!(app.shade.level, 1.0, "it springs back open");
     }

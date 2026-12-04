@@ -51,6 +51,8 @@ pub enum Switch {
     ShowPassword,
     /// Keep the Wi-Fi password typed for the starts to come.
     RememberWifi,
+    /// Join a remembered network as the recovery starts.
+    AutoWifi,
     /// Keep the time zone the installed system is set to.
     SystemTimeZone,
 }

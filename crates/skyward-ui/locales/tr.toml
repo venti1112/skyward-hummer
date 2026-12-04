@@ -396,6 +396,8 @@ changed_sent = "Dosya gönderilirken değişti. Yeniden gönderin."
 changed_read = "Dosya okunurken değişti. Yeniden seçin."
 
 [wlan]
+auto_connect = "Başlangıçta bağlan"
+auto_connect_note = "Kayıtlı bir parola varsa başlangıçta en güçlü hatırlanan ağa bağlanır."
 turn_on_note = "Açıkken sistem güncellemeleri ve Skyward'ın yeni sürümleri Wi-Fi üzerinden indirilebilir."
 cant_turn_on = "Wi-Fi açılamadı: {why}"
 turning_on_wlan = "Wi-Fi açılıyor"

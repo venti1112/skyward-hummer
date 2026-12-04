@@ -81,6 +81,32 @@ pub fn forget() -> Result<()> {
     })
 }
 
+/// Forget the network `ssid`: its password goes with it, so no start joins
+/// it by itself, and the others remembered stay. The last one gone, the
+/// file goes too.
+#[cfg(target_os = "android")]
+pub fn forget_network(ssid: &[u8]) -> Result<Vec<Saved>> {
+    with_metadata(|| skyward_block::mount::with_writable(Path::new(METADATA), || forget_in(Path::new(FOLDER), ssid)))
+}
+
+/// [`forget_network`] in `folder`.
+#[cfg(any(target_os = "android", test))]
+fn forget_in(folder: &Path, ssid: &[u8]) -> Result<Vec<Saved>> {
+    let mut saved = read_file(folder)?;
+    saved.retain(|s| s.ssid != ssid);
+    if saved.is_empty() {
+        match fs::remove_file(folder.join("wifi")) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e).with_context(|| format!("remove {}", folder.join("wifi").display())),
+        }?;
+        File::open(folder).and_then(|folder| folder.sync_all()).with_context(|| format!("write {}", folder.display()))?;
+    } else {
+        write_file(folder, &saved)?;
+    }
+    Ok(saved)
+}
+
 /// What `folder` holds, in the order the file keeps them.
 #[cfg(any(target_os = "android", test))]
 fn read_file(folder: &Path) -> Result<Vec<Saved>> {
@@ -223,5 +249,18 @@ mod tests {
         saved.insert(0, home.clone());
         write_file(dir.path(), &saved).unwrap();
         assert_eq!(read_file(dir.path()).unwrap(), [home], "one network, its new password");
+    }
+
+    #[test]
+    fn forgetting_a_network_takes_its_password_and_leaves_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let cafe = Saved { ssid: b"Skyward-Open".to_vec(), name: "Skyward-Open".into(), security: Security::Open, password: String::new() };
+        let home = Saved { ssid: b"home".to_vec(), name: "home".into(), security: Security::Psk, password: "secret12".into() };
+        write_file(dir.path(), &[home.clone(), cafe.clone()]).unwrap();
+        assert_eq!(forget_in(dir.path(), b"home").unwrap(), [cafe.clone()], "the other stays");
+        assert_eq!(read_file(dir.path()).unwrap(), [cafe.clone()]);
+        // The last one gone, the file goes with it.
+        assert_eq!(forget_in(dir.path(), b"Skyward-Open").unwrap(), []);
+        assert!(!dir.path().join("wifi").exists(), "no networks, no file");
     }
 }
