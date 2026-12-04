@@ -1434,3 +1434,6 @@ installed = "模块已安装"
 failed = "模块未能安装"
 [root_modules.count]
 other = "{n} 个模块"
+
+[shade]
+title = "控制中心"

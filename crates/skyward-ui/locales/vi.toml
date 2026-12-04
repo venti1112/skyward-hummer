@@ -1442,3 +1442,6 @@ failed = "Không cài được mô-đun"
 [root_modules.count]
 one = "{n} mô-đun"
 other = "{n} mô-đun"
+
+[shade]
+title = "Trung tâm điều khiển"

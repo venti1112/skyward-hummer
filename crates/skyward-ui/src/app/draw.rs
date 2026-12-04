@@ -319,6 +319,7 @@ impl App {
         }
         self.shown = Some(view);
 
+        self.compose_shade(out, &t, f);
         widgets::status_bar(out, &t, f, &self.bar(clock, info), t.pal.status);
         if let Some((text, _)) = &self.toast {
             widgets::toast(out, &t, f, text);
@@ -531,6 +532,22 @@ impl App {
         }
         self.caret_shown = self.blink_at(now).is_some_and(|(on, _)| on);
         self.caret_shown
+    }
+
+    /// The control centre, over the page and the bar, as far down as a
+    /// finger or its spring has brought it.
+    fn compose_shade(&mut self, out: &mut Canvas, t: &Theme, f: &Fonts) {
+        let level = self.shade.level;
+        if level <= 0.0 {
+            return;
+        }
+        let h = crate::shade::height(t);
+        let top = (-h * (1.0 - level)).round();
+        // The page under it is dimmed as it comes, keeping most of its
+        // light, rather than blacked out.
+        out.dim(1.0 - level * 0.45);
+        let panel = crate::shade::panel(t, f, &self.state, top);
+        out.lay(&panel.canvas, 0, top as i32, 1.0);
     }
 
     /// Draw the search bar on its way between the home page and the search

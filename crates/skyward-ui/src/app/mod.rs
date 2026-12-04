@@ -53,6 +53,7 @@ mod prefs;
 mod reboot;
 mod relabel;
 mod scroll;
+mod shade;
 mod skyward;
 mod state;
 mod systems;
@@ -75,6 +76,7 @@ pub use mount::*;
 pub use prefs::*;
 pub use reboot::*;
 pub use relabel::*;
+pub use shade::*;
 pub use skyward::*;
 pub use state::*;
 pub use systems::*;
@@ -666,6 +668,14 @@ enum Drag {
     /// counts until it lifts.
     Held,
     Scroll { last: f32 },
+    /// Pulling the control centre down from the top of the screen, or
+    /// pushing it back up: where the finger came down, how far the centre
+    /// had come then, whether the finger landed on the page under it, where
+    /// it last was, whether its last move was down, and whether it moved at
+    /// all.
+    Shade { start: f32, level: f32, scrim: bool, last: f32, down: bool, moved: bool },
+    /// Dragging one of the control centre's sliders along its track.
+    ShadeSlider(Slider, Rect),
     /// Swiping in from a screen edge, the finger now `x` across; the cue
     /// keeps to height `cy`, set by where the swipe began. Past the
     /// threshold, lifting goes back.
@@ -712,6 +722,9 @@ enum Press {
 }
 
 const TOAST_MS: u64 = 2000;
+/// How far down the top of the screen a finger lands to pull the control
+/// centre, in dp: the status bar.
+const SHADE_PULL_DP: f32 = 40.0;
 /// How long a text field's cursor shows and then hides, as the stock
 /// fields blink it.
 const BLINK_MS: u64 = 500;
@@ -1184,6 +1197,8 @@ pub struct App {
     pull: f32,
     /// The page springing back after being pulled or thrown past an end.
     bounce: Option<Spring>,
+    /// The control centre pulled down from the top of the screen.
+    shade: Shade,
     /// The back cue shrinking away after a swipe that did not go back:
     /// its edge, where it sits, and its depth.
     cue: Option<(bool, f32, Spring)>,
@@ -1291,6 +1306,7 @@ impl App {
             glide: None,
             pull: 0.0,
             bounce: None,
+            shade: Shade::default(),
             cue: None,
             title: title_fade(start == Screen::About),
             bar: bar_fade(start == Screen::About),
@@ -1374,6 +1390,7 @@ impl App {
                 || self.bar.moving(now)
                 || self.morph.is_some()
                 || self.turn.is_some()
+                || self.shade.moving()
                 || self.row_press.is_some_and(|p| p.changing(now) || p.gone(now))
                 || self.glowing());
         // The content going dark or coming up, and the charging screen's
@@ -1422,6 +1439,7 @@ impl App {
     /// deadline goes away.
     pub fn tick(&mut self, now: u64) -> Vec<Effect> {
         let mut fx = Vec::new();
+        self.tick_shade(now);
         // The key waiting for its partner in a screenshot, left alone long
         // enough, does what it does alone.
         if self.chord.is_some_and(|(_, at)| now >= at + CHORD_MS) {

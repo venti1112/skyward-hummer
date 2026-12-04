@@ -1442,3 +1442,6 @@ failed = "Modül yüklenemedi"
 [root_modules.count]
 one = "{n} modül"
 other = "{n} modül"
+
+[shade]
+title = "Kontrol merkezi"

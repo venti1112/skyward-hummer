@@ -1458,3 +1458,6 @@ one = "{n} moduł"
 few = "{n} moduły"
 many = "{n} modułów"
 other = "{n} modułu"
+
+[shade]
+title = "Centrum sterowania"

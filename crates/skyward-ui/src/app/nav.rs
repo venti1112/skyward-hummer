@@ -9,11 +9,13 @@ const WAIT_OR_STOP: Text = texts::toast::back::WAIT_OR_STOP;
 impl App {
     /// Open `screen` over the page shown, sliding in over it.
     pub(super) fn open(&mut self, screen: Screen) {
+        self.drop_shade();
         self.leave(false);
         self.push(screen);
     }
 
     pub(super) fn push(&mut self, screen: Screen) {
+        self.drop_shade();
         self.stack.push((screen, 0.0, Focus::Unset));
         self.settle_page();
         self.refresh();
@@ -80,6 +82,7 @@ impl App {
     /// and in a place, until it reaches the place's top.
     pub(super) fn back(&mut self, now: u64) -> Vec<Effect> {
         let (l, mut fx) = (self.state.lang, Vec::new());
+        self.drop_shade();
         if self.stack.len() <= 1 {
             return fx;
         }

@@ -1608,3 +1608,6 @@ failed = "The module couldn't be installed"
 [root_modules.count]
 one = "{n} module"
 other = "{n} modules"
+
+[shade]
+title = "Control centre"

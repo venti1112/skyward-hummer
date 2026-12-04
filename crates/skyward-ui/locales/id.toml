@@ -1434,3 +1434,6 @@ installed = "Modul terpasang"
 failed = "Modul tidak dapat dipasang"
 [root_modules.count]
 other = "{n} modul"
+
+[shade]
+title = "Pusat kontrol"

@@ -1450,3 +1450,6 @@ failed = "Non è stato possibile installare il modulo"
 one = "{n} modulo"
 many = "{n} moduli"
 other = "{n} moduli"
+
+[shade]
+title = "Centro di controllo"
