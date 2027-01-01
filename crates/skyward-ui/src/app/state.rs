@@ -231,6 +231,20 @@ pub struct State {
     pub fs_action: FsAction,
     /// Work on whole partitions under way, or how it last ended.
     pub part_work: Option<PartWork>,
+    /// The partitions under /dev/block/by-name, as the runtime last read
+    /// them, or why it could not; none until it has.
+    pub partitions: Option<Result<Vec<PartitionRow>, String>>,
+    /// Which of them the page for one shows.
+    pub part_chosen: usize,
+    /// What the page of that partition does with it: export it, or write
+    /// an image into it.
+    pub partition_work: PartitionWork,
+    /// Where an export goes.
+    pub partition_export_to: Place,
+    /// The image chosen to write into the partition, while one is.
+    pub partition_import: Option<PartitionImage>,
+    /// Exporting or importing under way, or how it last ended.
+    pub partition_job: Option<PartitionJob>,
     /// The root solution the installed system runs and the modules it
     /// serves, as the runtime last read them, or why it could not; none
     /// until it has.
@@ -387,6 +401,12 @@ impl Default for State {
             fs_chosen: 0,
             fs_action: FsAction::Repair,
             part_work: None,
+            partitions: None,
+            part_chosen: 0,
+            partition_work: PartitionWork::Export,
+            partition_export_to: Place::Storage,
+            partition_import: None,
+            partition_job: None,
             modules: None,
             choosing: Wanted::Package,
             module_job: None,

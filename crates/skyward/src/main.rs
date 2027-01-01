@@ -26,6 +26,8 @@ mod modules;
 #[cfg(target_os = "android")]
 mod secret;
 #[cfg(target_os = "android")]
+mod partition;
+#[cfg(target_os = "android")]
 mod partwork;
 #[cfg(target_os = "android")]
 mod pty;

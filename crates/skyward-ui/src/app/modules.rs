@@ -4,12 +4,14 @@
 use super::*;
 
 /// What a place is opened to choose: the package the install page installs,
-/// or a zip the modules page installs as a module.
+/// a zip the modules page installs as a module, or an image the partition's
+/// page writes into it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Wanted {
     #[default]
     Package,
     Module,
+    PartitionImage,
 }
 
 /// A module being installed from a zip, as its page shows it.

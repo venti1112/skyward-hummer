@@ -574,6 +574,8 @@ failed = "Не вдалося зберегти знімок екрана: {why}"
 not_kept = "Відкладені знімки екрана не потрапили в галерею: {why}"
 
 [confirm]
+export_partition = "Проведіть для експорту"
+import_partition = "Проведіть для запису"
 disable_modules = "Проведіть, щоб вимкнути всі"
 install_module = "Проведіть, щоб установити"
 install = "Проведіть, щоб встановити"
@@ -598,6 +600,7 @@ switch_and_reboot = "Проведіть, щоб перемкнути й пере
 remove = "Проведіть, щоб видалити"
 
 [page]
+partitions = "Керування розділами"
 root_modules = "Модулі"
 home = "Головна"
 wlan = "Wi-Fi"
@@ -991,6 +994,7 @@ in_about = "Налаштування > Про телефон"
 in_specs = "Налаштування > Про телефон > Усі характеристики"
 
 [search.keys]
+partitions = "rozdily rz"
 root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "merezha vaifai internet bezdrotova"
 dual_boot = "dvi systemy druha podviine zavantazhennia"
@@ -1659,3 +1663,30 @@ other = "{n} модуля"
 
 [shade]
 title = "Центр керування"
+
+[partitions]
+reading = "Читання розділів…"
+unreadable = "Не вдалося прочитати розділи"
+none = "Немає читаних розділів"
+note = "Усі читані розділи в /dev/block/by-name. Експорт зберігає вміст у файл .img; імпорт перезаписує розділ повністю."
+device = "Пристрій"
+export = "Експортувати образ"
+export_note = "Зберегти весь вміст розділу у файл .img"
+import = "Імпортувати образ"
+import_note = "Записати файл .img у розділ, перезаписавши його повністю"
+choose_image = "Вибрати образ"
+choose_note = "Виберіть файл .img для запису в цей розділ."
+chosen = "Вибраний образ"
+change_image = "Вибрати інший образ"
+warning = "Імпорт перезаписує весь вміст розділу. Запис неправильного образу в неправильний розділ може завадити запуску телефона."
+exporting = "Експорт {name}"
+importing = "Запис {name}"
+export_done = "Експортовано"
+import_done = "Записано"
+export_failed = "Помилка експорту"
+import_failed = "Помилка запису"
+exported_to = "Збережено в {path}"
+imported_into = "Записано в розділ {name}"
+export_stopped = "Зупинено, образ не збережено."
+keep_power = "Не вимикайте телефон до завершення."
+too_big = "Образ займає {image}, більше за {partition}, які вміщує розділ."

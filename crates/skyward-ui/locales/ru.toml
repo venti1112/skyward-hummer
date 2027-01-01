@@ -574,6 +574,8 @@ failed = "Не удалось сохранить скриншот: {why}"
 not_kept = "Отложенные скриншоты не удалось перенести в галерею: {why}"
 
 [confirm]
+export_partition = "Сдвиньте для экспорта"
+import_partition = "Сдвиньте для записи"
 disable_modules = "Свайп, чтобы отключить все"
 install_module = "Свайп, чтобы установить"
 install = "Свайп для установки"
@@ -598,6 +600,7 @@ switch_and_reboot = "Свайп для переключения и переза�
 remove = "Свайп для удаления"
 
 [page]
+partitions = "Управление разделами"
 root_modules = "Модули"
 home = "Главная"
 wlan = "Wi-Fi"
@@ -991,6 +994,7 @@ in_about = "Настройки > О телефоне"
 in_specs = "Настройки > О телефоне > Все параметры"
 
 [search.keys]
+partitions = "razdely rz"
 root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "vayfay set internet"
 dual_boot = "dvoynaya zagruzka vtoraya sistema"
@@ -1659,3 +1663,30 @@ other = "{n} модуля"
 
 [shade]
 title = "Центр управления"
+
+[partitions]
+reading = "Чтение разделов…"
+unreadable = "Не удалось прочитать разделы"
+none = "Нет читаемых разделов"
+note = "Все читаемые разделы в /dev/block/by-name. Экспорт сохраняет содержимое в файл .img; импорт перезаписывает раздел целиком."
+device = "Устройство"
+export = "Экспортировать образ"
+export_note = "Сохранить всё содержимое раздела в файл .img"
+import = "Импортировать образ"
+import_note = "Записать файл .img в раздел, перезаписав его целиком"
+choose_image = "Выбрать образ"
+choose_note = "Выберите файл .img для записи в этот раздел."
+chosen = "Выбранный образ"
+change_image = "Выбрать другой образ"
+warning = "Импорт перезаписывает всё содержимое раздела. Запись неверного образа в неверный раздел может помешать запуску телефона."
+exporting = "Экспорт {name}"
+importing = "Запись {name}"
+export_done = "Экспортировано"
+import_done = "Записано"
+export_failed = "Ошибка экспорта"
+import_failed = "Ошибка записи"
+exported_to = "Сохранено в {path}"
+imported_into = "Записано в раздел {name}"
+export_stopped = "Остановлено, образ не сохранён."
+keep_power = "Не выключайте телефон до завершения."
+too_big = "Образ занимает {image}, больше {partition}, которое вмещает раздел."

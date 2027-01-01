@@ -6,6 +6,7 @@ use crate::relabel;
 use crate::input::{monotonic_ms, Event, Inputs};
 use crate::merge;
 use crate::modules;
+use crate::partition;
 use crate::secret;
 use crate::partwork;
 use crate::pty;
@@ -41,8 +42,9 @@ use skyward_systems::Who;
 use skyward_ui::app::{
     App, Asked, BackupAt, BackupEnd, BackupEntry, BackupRefusal, ClashChoice, Data, DownloadEnd, Effect, EraseStop, FileKind, FileOp,
     FileRow, FileTask, FolderRefused, FsAction, FsRow, Have, Held, ItemEnd, ItemState, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log, LogSources,
-    Missing, MountFailure, NotUnlocked, Part, PartKind, PartStop, Place, RenameRefused, Screen, Shot, SkywardEnd, SkywardStage, Target,
-    Touch, UsbDrive, UsbLink, Wipe, DATA_OPENING, DATA_PARTITION, DOWNLOADS, INSTALL_UNFINISHED, USB_DRIVE, VIRTUAL_SD,
+    Missing, MountFailure, NotUnlocked, Part, PartKind, PartStop, PartitionEnd, PartitionRow, PartitionWork, Place, RenameRefused, Screen, Shot,
+    SkywardEnd, SkywardStage, Target, Touch, UsbDrive, UsbLink, Wipe, DATA_OPENING, DATA_PARTITION, DOWNLOADS, INSTALL_UNFINISHED, USB_DRIVE,
+    VIRTUAL_SD,
 };
 use skyward_ui::fmt::TimeZone;
 use skyward_ui::settings::{Keeper, Kept};
@@ -78,6 +80,9 @@ const REST: Duration = Duration::from_secs(5);
 /// own folder, and where in internal storage the others do.
 const TMP_LOGS: &str = "/skyward/run/logs";
 const STORAGE_LOGS: &str = "Skyward/logs";
+
+/// Where partition images are exported, under each place's top.
+const PARTITIONS: &str = "Skyward/partitions";
 
 /// The folder of internal storage the system saves its own screenshots in,
 /// which the gallery shows as its screenshots, and where in the recovery
@@ -523,6 +528,11 @@ fn backups_in(place: Place) -> PathBuf {
     in_place(place, skyward_backup::FOLDER)
 }
 
+/// The folder partition images are exported into, in `place`.
+fn partitions_in(place: Place) -> PathBuf {
+    in_place(place, PARTITIONS)
+}
+
 /// The backups in `place`: each folder in its backups folder, with what its
 /// manifest records or why that cannot be read. A place with no backups
 /// folder has none.
@@ -615,6 +625,16 @@ fn left_out(unread: Vec<skyward_backup::archive::Unread>) -> Vec<LeftOut> {
         Why::Failed => LeftOutWhy::Failed(u.said.clone().unwrap_or_default()),
     };
     unread.iter().map(|u| LeftOut { path: u.path.clone(), why: why(u) }).collect()
+}
+
+/// How work on a partition ended, as its page tells it.
+fn partition_end(end: partition::End) -> PartitionEnd {
+    match end {
+        partition::End::Exported { path } => PartitionEnd::Exported { path: path.display().to_string() },
+        partition::End::Imported => PartitionEnd::Imported,
+        partition::End::Stopped => PartitionEnd::Stopped,
+        partition::End::Failed(why) => PartitionEnd::Failed(why),
+    }
 }
 
 /// How backing up or restoring ended, as its page tells it.
@@ -972,6 +992,25 @@ fn read_filesystems() -> Result<Vec<FsRow>> {
         rows.push(FsRow { name: name.to_string(), mount_point: point.to_string(), filesystem, size, others });
     }
     Ok(rows)
+}
+
+/// The partitions under /dev/block/by-name for the partitions page, each
+/// with its size where it can be read.
+fn read_partitions() -> Result<Vec<PartitionRow>, String> {
+    let listed = skyward_block::list_by_name(skyward_block::BY_NAME).map_err(|e| format!("{e:#}"))?;
+    Ok(listed
+        .into_iter()
+        .map(|p| {
+            let size = match skyward_block::size_bytes(&p.path) {
+                Ok(size) => Some(size),
+                Err(e) => {
+                    let _ = skyward_sys::kmsg(&format!("partition {} does not read: {e:#}", p.name));
+                    None
+                }
+            };
+            PartitionRow { name: p.name, device: p.path.display().to_string(), size }
+        })
+        .collect())
 }
 
 /// The filesystem page's partition `name` for its work: the data partition,
@@ -1437,6 +1476,8 @@ struct Pages<'a> {
     module_installer: Option<modules::Worker>,
     /// Backing up or restoring under way.
     backuper: Option<backup::Worker>,
+    /// Exporting a partition or writing an image into one under way.
+    partitioner: Option<partition::Worker>,
     /// An update's merge followed: one the recovery found under way, which
     /// the kernel took up again as the snapshots were mapped, or one started
     /// on the update page.
@@ -1752,6 +1793,7 @@ impl<'a> Pages<'a> {
             relabeler: None,
             module_installer: None,
             backuper: None,
+            partitioner: None,
             merger: None,
             systems_worker,
             switch_asked: false,
@@ -1971,6 +2013,7 @@ impl<'a> Pages<'a> {
         self.parts_told(now)?;
         self.modules_told(now)?;
         self.backup_told(now);
+        self.partitions_told(now);
         self.merge_told(now)?;
         self.systems_told(now)?;
         self.wlan_told(now)?;
@@ -2157,6 +2200,9 @@ impl<'a> Pages<'a> {
         if let Some(b) = &self.backuper {
             fds.push(b.fd());
         }
+        if let Some(p) = &self.partitioner {
+            fds.push(p.fd());
+        }
         if let Some(m) = &self.merger {
             fds.push(m.fd());
         }
@@ -2203,6 +2249,7 @@ impl<'a> Pages<'a> {
             || self.worker.is_some()
             || self.relabeler.is_some()
             || self.backuper.is_some()
+            || self.partitioner.is_some()
             || self.merger.is_some()
             || self.decryptor.is_some()
             || self.part_worker.is_some()
@@ -2540,6 +2587,24 @@ impl Pages<'_> {
         }
     }
 
+    /// What work on a partition told.
+    fn partitions_told(&mut self, now: u64) {
+        let told = self.partitioner.as_ref().map(partition::Worker::events).unwrap_or_default();
+        let mut ended = false;
+        for ev in told {
+            match ev {
+                partition::Event::At { done, of } => self.app.partition_at(done, of),
+                partition::Event::Ended(end) => {
+                    self.app.partition_ended(partition_end(end), now);
+                    ended = true;
+                }
+            }
+        }
+        if ended {
+            self.partitioner = None;
+        }
+    }
+
     /// What the merge followed told.
     fn merge_told(&mut self, now: u64) -> Result<()> {
         let Some(m) = &self.merger else { return Ok(()) };
@@ -2666,6 +2731,7 @@ impl Pages<'_> {
             || self.merger.is_some()
             || self.eraser.is_some()
             || self.backuper.is_some()
+            || self.partitioner.is_some()
             || self.part_worker.is_some()
             || self.systems_worker.as_ref().is_some_and(systems::Worker::busy);
         if metadata_busy {
@@ -3164,6 +3230,10 @@ impl Pages<'_> {
             Effect::StopRelabel => self.relabeler.as_ref().context("there is no relabeling to stop")?.stop(),
             // Partitions that cannot be read are the page's to say.
             Effect::ReadFilesystems => self.app.set_filesystems(read_filesystems().map_err(|e| format!("{e:#}"))),
+            Effect::ReadPartitions => self.app.set_partitions(read_partitions()),
+            Effect::ExportPartition { name, place } => self.export_partition(&name, place, now)?,
+            Effect::ImportPartition { name, place, path } => self.import_partition(&name, place, &path, now)?,
+            Effect::StopPartition => self.partitioner.as_ref().context("there is no work on a partition to stop")?.stop(),
             Effect::Filesystem { name, action } => self.filesystem(&name, action, now)?,
             // The pages say themselves what cannot be read, and what the
             // solution made of what it was told.
@@ -3642,6 +3712,49 @@ impl Pages<'_> {
         };
         self.backuper = Some(backup::Worker::start(backup::Task::Backup(task))?);
         self.app.backup_started(false, place, verify);
+        Ok(())
+    }
+
+    /// Export the partition `name` as an image file in `place`.
+    fn export_partition(&mut self, name: &str, place: Place, now: u64) -> Result<()> {
+        ensure!(self.partitioner.is_none(), "work on a partition is under way already");
+        let into = partitions_in(place);
+        let there = into.ancestors().find(|p| p.exists()).context("the root is always there")?;
+        let ownership = match ownership(there) {
+            Ok(ownership) => ownership,
+            Err(e) => {
+                self.app.report(&format!("{e:#}"), now);
+                return Ok(());
+            }
+        };
+        let task = partition::ExportTask {
+            name: name.to_string(),
+            device: partition::device(name),
+            into,
+            ownership,
+            remount: (place == Place::UsbDrive).then(|| PathBuf::from(USB_DRIVE)),
+        };
+        self.partitioner = Some(partition::Worker::start(partition::Task::Export(task))?);
+        self.app.partition_started(PartitionWork::Export, name.to_string());
+        Ok(())
+    }
+
+    /// Write the image at `path`, from the top of `place`, into the
+    /// partition `name`.
+    fn import_partition(&mut self, name: &str, place: Place, path: &str, now: u64) -> Result<()> {
+        ensure!(self.partitioner.is_none(), "work on a partition is under way already");
+        if self.installer.is_some() {
+            self.app.report(self.app.state.lang.pick(INSTALL_UNFINISHED), now);
+            return Ok(());
+        }
+        let task = partition::ImportTask {
+            name: name.to_string(),
+            device: partition::device(name),
+            image: in_place(place, path),
+            detach: (name == "super").then(|| detach(self.programs.to_vec())),
+        };
+        self.partitioner = Some(partition::Worker::start(partition::Task::Import(task))?);
+        self.app.partition_started(PartitionWork::Import, name.to_string());
         Ok(())
     }
 

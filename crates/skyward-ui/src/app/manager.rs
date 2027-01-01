@@ -228,16 +228,19 @@ impl Folder {
     }
 }
 
-/// Whether a list in a place shows an entry: a folder, or a file the
-/// installer takes. Hidden entries are left out, as the stock file manager
-/// leaves them out.
-fn installable(e: &FileRow) -> bool {
+/// Whether a list in a place shows an entry: a folder, or a file the page
+/// choosing takes, `wanted` being what it chooses. Hidden entries are left
+/// out, as the stock file manager leaves them out.
+fn installable(e: &FileRow, wanted: Wanted) -> bool {
     if e.name.starts_with('.') {
         return false;
     }
     match e.kind {
         FileKind::Folder { .. } | FileKind::Link { folder: true, .. } => true,
-        FileKind::File | FileKind::Link { folder: false, .. } => installs(e),
+        FileKind::File | FileKind::Link { folder: false, .. } => match wanted {
+            Wanted::Package | Wanted::Module => installs(e),
+            Wanted::PartitionImage => image_named(e),
+        },
         FileKind::Special => false,
     }
 }
@@ -246,6 +249,12 @@ fn installable(e: &FileRow) -> bool {
 /// zip that installs itself, or a partition image.
 pub(crate) fn installs(e: &FileRow) -> bool {
     let named = std::path::Path::new(&e.name).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip") || ext.eq_ignore_ascii_case("img"));
+    named && matches!(e.kind, FileKind::File | FileKind::Link { folder: false, .. })
+}
+
+/// Whether a file is a partition image by its name.
+fn image_named(e: &FileRow) -> bool {
+    let named = std::path::Path::new(&e.name).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("img"));
     named && matches!(e.kind, FileKind::File | FileKind::Link { folder: false, .. })
 }
 
@@ -432,7 +441,8 @@ impl App {
     /// the place's top, or could not: it becomes the folder shown to choose
     /// a file to install in, with what it holds that may be installed.
     pub fn set_place(&mut self, place: Place, folder: String, files: Result<Vec<FileRow>, String>, listed: i64) {
-        let files = files.map(|entries| entries.into_iter().filter(installable).collect());
+        let wanted = self.state.choosing;
+        let files = files.map(|entries| entries.into_iter().filter(|e| installable(e, wanted)).collect());
         self.show_folder(Screen::Choose(place), folder, files, listed);
     }
 

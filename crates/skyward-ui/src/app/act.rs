@@ -180,6 +180,46 @@ impl App {
                 self.refresh();
                 return vec![Effect::ForgetSecret];
             }
+            Action::OpenPartition(i) => {
+                let Some(rows) = self.state.partitions.as_ref().and_then(|read| read.as_ref().ok()) else { return Vec::new() };
+                if rows.get(i).is_none_or(|row| row.size.is_none()) {
+                    return Vec::new();
+                }
+                self.state.part_chosen = i;
+                self.state.partition_work = PartitionWork::Export;
+                self.state.partition_import = None;
+                self.state.confirm = 0.0;
+                self.open(Screen::Partition);
+            }
+            Action::ChoosePartitionWork(work) => {
+                self.state.partition_work = work;
+                self.state.confirm = 0.0;
+                self.refresh();
+            }
+            Action::PartitionExportTo(place) => {
+                self.state.partition_export_to = place;
+                self.state.confirm = 0.0;
+                self.refresh();
+            }
+            // An image is chosen in a place as a package is, from internal
+            // storage, the virtual SD card or a USB drive. Internal storage
+            // waits on the owner's screen lock: the decrypt page opens it
+            // first.
+            Action::PartitionImport(Place::Storage) if !self.state.data.storage_open() => return self.act(Action::Open(Screen::Decrypt), now),
+            Action::PartitionImport(place) if !self.state.place_open(place) => {}
+            Action::PartitionImport(place) => {
+                self.state.choosing = Wanted::PartitionImage;
+                self.open(Screen::Choose(place));
+                return self.arrive_at(Screen::Choose(place));
+            }
+            Action::StopPartition => {
+                let Some(job) = self.state.partition_job.as_mut().filter(|j| j.work == PartitionWork::Export && j.outcome.is_none() && !j.stopping) else {
+                    return Vec::new();
+                };
+                job.stopping = true;
+                self.refresh();
+                return vec![Effect::StopPartition];
+            }
             Action::ModuleScript => {
                 if let Some(job) = self.state.module_job.as_mut().filter(|job| job.stage == ModuleStage::Ready) {
                     job.script.toggle();
@@ -554,6 +594,10 @@ impl App {
                             Wanted::Package => self.install_file(place, path, entry.size, now),
                             Wanted::Module => {
                                 self.module_chosen(place, path, entry.name.clone());
+                                Vec::new()
+                            }
+                            Wanted::PartitionImage => {
+                                self.partition_image_chosen(place, path, entry.name.clone(), entry.size);
                                 Vec::new()
                             }
                         };
@@ -1109,6 +1153,29 @@ impl App {
                 if let Some(job) = self.state.module_job.as_ref().filter(|job| job.stage == ModuleStage::Ready) {
                     fx.push(Effect::InstallModule { place: job.place, path: job.path.clone(), script: job.script });
                     self.module_install_started();
+                }
+            }
+            Confirm::ExportPartition => {
+                let Some(row) = self.state.partition_row().filter(|row| row.size.is_some()) else { return fx };
+                let name = row.name.clone();
+                let place = self.state.partition_export_to;
+                match self.partition_place_refusal(place) {
+                    Some(why) => self.say(l.pick(why), now),
+                    None => fx.push(Effect::ExportPartition { name, place }),
+                }
+            }
+            Confirm::ImportPartition => {
+                let Some(row) = self.state.partition_row().filter(|row| row.size.is_some()) else { return fx };
+                let Some(image) = self.state.partition_import.as_ref() else { return fx };
+                let (name, size) = (row.name.clone(), row.size.expect("a readable partition has a size"));
+                let (place, path, image_size) = (image.place, image.path.clone(), image.size);
+                if let Some(why) = self.partition_place_refusal(place) {
+                    self.say(l.pick(why), now);
+                } else if image_size > size {
+                    let said = texts::partitions::too_big(l, fmt::bytes(image_size), fmt::bytes(size));
+                    self.say(&said, now);
+                } else {
+                    fx.push(Effect::ImportPartition { name, place, path });
                 }
             }
         }

@@ -284,6 +284,20 @@ impl App {
                 self.state.part_work = None;
                 self.state.fs_action = FsAction::Repair;
             }
+            // The image chosen for the partition is put down on leaving its
+            // page.
+            Screen::Partition => self.state.partition_import = None,
+            // Exporting may be stopped with its button; writing an image
+            // into a partition goes on to its end.
+            Screen::PartitionJob => {
+                let job = self.state.partition_job.as_ref().expect("the page of work on a partition shows work");
+                if job.outcome.is_none() {
+                    let said = if job.work == PartitionWork::Import { texts::toast::back::WRITING } else { WAIT_OR_STOP };
+                    self.say(l.pick(said), now);
+                    return false;
+                }
+                self.state.partition_job = None;
+            }
             Screen::RestoreBackup => {
                 self.state.restore = None;
                 self.state.asking_delete = false;
@@ -399,6 +413,7 @@ impl App {
             Screen::Home if self.state.modules_reachable() && self.state.modules.is_none() => vec![Effect::ReadModules],
             Screen::Mount => vec![Effect::ReadMounts],
             Screen::Filesystems => vec![Effect::ReadFilesystems],
+            Screen::Partitions => vec![Effect::ReadPartitions],
             Screen::Modules => vec![Effect::ReadModules],
             Screen::Slot | Screen::Reboot => vec![Effect::ReadSlots],
             Screen::Systems => vec![Effect::ReadSystems],

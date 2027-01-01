@@ -1,7 +1,7 @@
 use crate::app::{
     Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
-    Menu, Missing, ModuleStage, Part, Pick, Place, Region, Rows,
+    Menu, Missing, ModuleStage, Part, PartitionEnd, PartitionWork, Pick, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wanted, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
 };
@@ -97,6 +97,9 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Filesystems => filesystems(cx),
         Screen::Filesystem => filesystem(cx),
         Screen::PartWork => part_work(cx),
+        Screen::Partitions => partitions(cx),
+        Screen::Partition => partition(cx),
+        Screen::PartitionJob => partition_job(cx),
         Screen::Language => language(cx),
         Screen::TimeZone => time_zone(cx),
         Screen::TimeZones(region) => time_zones(cx, region),
@@ -160,6 +163,8 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
         Confirm::InstallSystem => (confirm::INSTALL, false),
         Confirm::DisableModules => (confirm::DISABLE_MODULES, false),
         Confirm::InstallModule => (confirm::INSTALL_MODULE, false),
+        Confirm::ExportPartition => (confirm::EXPORT_PARTITION, false),
+        Confirm::ImportPartition => (confirm::IMPORT_PARTITION, true),
     };
     (s.lang.pick(label), danger)
 }
@@ -2417,6 +2422,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::page::TERMINAL)).icon(SLATE, Icon::Terminal),
         Row::new(l.pick(texts::page::RELABEL)).icon(PURPLE, Icon::Shield),
         Row::new(l.pick(texts::page::FILESYSTEMS)).icon(RED, Icon::Mount),
+        Row::new(l.pick(texts::page::PARTITIONS)).icon(SLATE, Icon::Layers),
         Row::new(l.pick(texts::page::LOGS)).icon(ORANGE, Icon::Log),
         Row::new(l.pick(texts::page::UPDATE)).icon(GREEN, Icon::Layers).trail(Trail::Value(update_value(cx))),
     ]);
@@ -2425,6 +2431,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Action::Open(Screen::Terminal),
         Action::Open(Screen::Relabel),
         Action::Open(Screen::Filesystems),
+        Action::Open(Screen::Partitions),
         Action::Open(Screen::Logs),
         Action::Open(Screen::Update),
     ]);
@@ -2594,6 +2601,216 @@ fn remade(row: &FsRow, s: &State) -> String {
         (true, false) => s.lang.pick(texts::filesystems::FORMATS_DATA).into(),
         (false, _) => texts::filesystems::formats(s.lang, &row.name),
     }
+}
+
+/// Every partition under /dev/block/by-name, each row opening what can be
+/// done with it: exporting it as an image, or writing an image into it.
+pub fn partitions(cx: &Ctx) -> Frame {
+    let (t, l) = (cx.t, cx.state.lang);
+    // Three screens hold most partition lists: a phone with more lays its
+    // rows past the end, and the page is drawn again on a canvas as tall as
+    // it came to.
+    let (mut c, mut out, mut bottom) = partitions_on(cx, long_page(cx));
+    if fitted(t, bottom) > c.h {
+        (c, out, bottom) = partitions_on(cx, sheet(cx, fitted(t, bottom), t.pal.bg));
+    }
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::PARTITIONS), t.m.content_top)
+}
+
+/// The partitions page drawn on `c`, which is given back with what the page
+/// answers to and where its content ends: past the end of `c`, where `c`
+/// is too short for it.
+fn partitions_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let y = widgets::section_first(&mut c, t, f, top, l.pick(texts::mount::PARTITIONS));
+    let bottom = match &s.partitions {
+        None => widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::partitions::READING)).trail(Trail::None)]).bottom,
+        Some(Err(why)) => {
+            let y = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::partitions::UNREADABLE)).trail(Trail::None)]).bottom;
+            widgets::footnote(&mut c, t, f, y, why)
+        }
+        Some(Ok(rows)) if rows.is_empty() => widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::partitions::NONE)).trail(Trail::None)]).bottom,
+        Some(Ok(rows)) => {
+            let subs: Vec<String> = rows
+                .iter()
+                .map(|r| match r.size {
+                    Some(size) => fmt::bytes(size),
+                    None => l.pick(texts::common::UNREADABLE).to_string(),
+                })
+                .collect();
+            let shown: Vec<Row> = rows.iter().zip(&subs).map(|(r, sub)| Row::new(&r.name).subtitle(sub)).collect();
+            let list = widgets::list(&mut c, t, f, y, &shown);
+            let opened: Vec<Hit> = rows
+                .iter()
+                .zip(&list.rows)
+                .enumerate()
+                .filter(|(_, (row, _))| row.size.is_some())
+                .map(|(k, (_, rect))| Hit { rect: *rect, action: Action::OpenPartition(k) })
+                .collect();
+            out.extend(opened);
+            widgets::footnote(&mut c, t, f, list.bottom, l.pick(texts::partitions::NOTE))
+        }
+    };
+    (c, out, bottom)
+}
+
+/// One partition: what it is, and exporting it as an image or writing an
+/// image into it.
+pub fn partition(cx: &Ctx) -> Frame {
+    let (t, f, s, i, l) = (cx.t, cx.f, cx.state, cx.info, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let row = s.partition_row().expect("the page of a partition shows one that was read");
+    let size = row.size.map(fmt::bytes).unwrap_or_else(|| l.pick(texts::common::UNREADABLE).to_string());
+    let facts = [
+        (l.pick(texts::files::NAME), row.name.clone()),
+        (l.pick(texts::partitions::DEVICE), row.device.clone()),
+        (l.pick(texts::common::SIZE), size),
+    ];
+    let y = widgets::info_card(&mut c, t, f, top, &facts);
+    let y = widgets::section(&mut c, t, f, y, l.pick(texts::common::ACTIONS));
+    let modes = [
+        Row::new(l.pick(texts::partitions::EXPORT))
+            .subtitle(l.pick(texts::partitions::EXPORT_NOTE))
+            .trail(Trail::Check(s.partition_work == PartitionWork::Export)),
+        Row::new(l.pick(texts::partitions::IMPORT))
+            .subtitle(l.pick(texts::partitions::IMPORT_NOTE))
+            .trail(Trail::Check(s.partition_work == PartitionWork::Import)),
+    ];
+    let list = widgets::list(&mut c, t, f, y, &modes);
+    out.extend(hits(&list.rows, &[Action::ChoosePartitionWork(PartitionWork::Export), Action::ChoosePartitionWork(PartitionWork::Import)]));
+    // Where a file goes or comes from, as the backup page names them.
+    let storage = match (s.data.storage_open(), i.storage.and_then(|storage| storage.free).map(fmt::gb)) {
+        (true, Some(free)) => texts::backup::free(l, free),
+        (true, None) => l.pick(texts::backup::FREE_UNKNOWN).to_string(),
+        (false, _) if s.data == Data::Erased => l.pick(texts::data::ERASED).to_string(),
+        (false, _) => l.pick(texts::decrypt::NEEDED).to_string(),
+    };
+    let usb = l.pick(match &s.usb_drive {
+        Some(UsbDrive::Shown) => texts::backup::CONNECTED,
+        Some(UsbDrive::Unreadable(_)) => texts::usb_drive::UNREADABLE,
+        None => texts::usb_drive::WANTED,
+    });
+    let card = match s.virtual_sd_free.map(fmt::gb) {
+        Some(free) => texts::backup::free(l, free),
+        None => l.pick(texts::backup::FREE_UNKNOWN).to_string(),
+    };
+    let bottom = match s.partition_work {
+        PartitionWork::Export => {
+            let y = widgets::section(&mut c, t, f, list.bottom, l.pick(texts::backup::SAVE_TO));
+            let mut place_rows = vec![
+                Row::new(place_name(l, Place::Storage)).subtitle(&storage).trail(Trail::Check(s.partition_export_to == Place::Storage)),
+            ];
+            let mut place_actions = vec![Action::PartitionExportTo(Place::Storage)];
+            if s.place_open(Place::VirtualSd) {
+                place_rows.push(
+                    Row::new(place_name(l, Place::VirtualSd)).subtitle(&card).trail(Trail::Check(s.partition_export_to == Place::VirtualSd)),
+                );
+                place_actions.push(Action::PartitionExportTo(Place::VirtualSd));
+            }
+            place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.partition_export_to == Place::UsbDrive)));
+            place_actions.push(Action::PartitionExportTo(Place::UsbDrive));
+            let places = widgets::list(&mut c, t, f, y, &place_rows);
+            out.extend(hits(&places.rows, &place_actions));
+            let y = widgets::footnote(&mut c, t, f, places.bottom, l.pick(texts::partitions::EXPORT_NOTE));
+            let (label, danger) = confirm_label(Confirm::ExportPartition, s);
+            let track = widgets::confirm(&mut c, t, f, y + t.m.dp(24.0), label, danger, s.confirm);
+            out.push(Hit { rect: track, action: Action::Confirm(Confirm::ExportPartition) });
+            track.y + track.h
+        }
+        PartitionWork::Import => {
+            let mut y = list.bottom;
+            if let Some(image) = &s.partition_import {
+                y = widgets::info_card(&mut c, t, f, y, &[
+                    (l.pick(texts::partitions::CHOSEN), image.name.clone()),
+                    (l.pick(texts::common::LOCATION), format!("{} · {}", place_name(l, image.place), image.path)),
+                    (l.pick(texts::common::SIZE), fmt::bytes(image.size)),
+                ]);
+                y = widgets::section(&mut c, t, f, y, l.pick(texts::partitions::CHANGE_IMAGE));
+            } else {
+                y = widgets::section(&mut c, t, f, y, l.pick(texts::partitions::CHOOSE_IMAGE));
+            }
+            let mut place_rows = vec![Row::new(place_name(l, Place::Storage)).subtitle(&storage)];
+            let mut place_actions = vec![Action::PartitionImport(Place::Storage)];
+            if s.place_open(Place::VirtualSd) {
+                place_rows.push(Row::new(place_name(l, Place::VirtualSd)).subtitle(&card));
+                place_actions.push(Action::PartitionImport(Place::VirtualSd));
+            }
+            place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb));
+            place_actions.push(Action::PartitionImport(Place::UsbDrive));
+            let places = widgets::list(&mut c, t, f, y, &place_rows);
+            out.extend(hits(&places.rows, &place_actions));
+            let y = widgets::footnote(&mut c, t, f, places.bottom, l.pick(texts::partitions::CHOOSE_NOTE));
+            if s.partition_import.is_some() {
+                let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::partitions::WARNING));
+                let (label, danger) = confirm_label(Confirm::ImportPartition, s);
+                let track = widgets::confirm(&mut c, t, f, y + t.m.dp(24.0), label, danger, s.confirm);
+                out.push(Hit { rect: track, action: Action::Confirm(Confirm::ImportPartition) });
+                track.y + track.h
+            } else {
+                y
+            }
+        }
+    };
+    Frame::new(t, fit(c, t, bottom), out, row.name.clone(), top)
+}
+
+/// Exporting a partition or writing an image into one: how far it has
+/// come, a way to stop an export, and once it has ended, how.
+pub fn partition_job(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let job = s.partition_job.as_ref().expect("the page of work on a partition shows work");
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let exporting = job.work == PartitionWork::Export;
+    let icon = if exporting { Icon::Backup } else { Icon::Install };
+    let mut y = match &job.outcome {
+        None => {
+            let heading = if exporting { texts::partitions::exporting(l, &job.name) } else { texts::partitions::importing(l, &job.name) };
+            let detail = match job.of {
+                0 => l.pick(texts::installing::GETTING_READY).to_string(),
+                of => format!("{} / {}", fmt::bytes(job.done), fmt::bytes(of)),
+            };
+            let share = (job.of > 0).then(|| share(job.done, job.of).min(1.0));
+            widgets::progress_card(&mut c, t, f, top, &heading, &detail, share)
+        }
+        Some(end) => {
+            let (title, color, detail) = match end {
+                PartitionEnd::Exported { path } => (l.pick(texts::partitions::EXPORT_DONE), GREEN, texts::partitions::exported_to(l, path)),
+                PartitionEnd::Imported => (l.pick(texts::partitions::IMPORT_DONE), GREEN, texts::partitions::imported_into(l, &job.name)),
+                PartitionEnd::Stopped => (l.pick(texts::common::STOPPED), SLATE, l.pick(texts::partitions::EXPORT_STOPPED).to_string()),
+                PartitionEnd::Failed(why) => {
+                    let title = l.pick(if exporting { texts::partitions::EXPORT_FAILED } else { texts::partitions::IMPORT_FAILED });
+                    (title, RED, why.clone())
+                }
+            };
+            widgets::list(&mut c, t, f, top, &[standing(title, color, icon, &detail)]).bottom
+        }
+    };
+    match &job.outcome {
+        None => {
+            y = widgets::footnote(&mut c, t, f, y, l.pick(texts::partitions::KEEP_POWER));
+            if exporting {
+                let label = l.pick(if job.stopping { texts::common::STOPPING } else { texts::common::STOP });
+                let stop = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(label).trail(Trail::None)]);
+                if !job.stopping {
+                    out.extend(hits(&stop.rows, &[Action::StopPartition]));
+                }
+                y = stop.bottom;
+            }
+        }
+        Some(_) => {
+            let done = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::common::DONE)).trail(Trail::None)]);
+            out.extend(hits(&done.rows, &[Action::Back]));
+            y = done.bottom;
+        }
+    }
+    let title = l.pick(if exporting { texts::partitions::EXPORT } else { texts::partitions::IMPORT });
+    Frame { back: job.outcome.is_some(), ..Frame::new(t, fit(c, t, y), out, title, top) }
 }
 
 /// The root solution the installed system runs and the modules it serves,
@@ -3514,6 +3731,7 @@ pub fn choose(cx: &Ctx, place: Place) -> Frame {
     let title = match s.choosing {
         Wanted::Package => l.pick(texts::choose::TITLE),
         Wanted::Module => l.pick(texts::root_modules::CHOOSE),
+        Wanted::PartitionImage => l.pick(texts::partitions::CHOOSE_IMAGE),
     };
     listing(cx, s.folder(Screen::Choose(place)), place_name(l, place), absent, empty, Action::ChooseEntry, title.into())
 }

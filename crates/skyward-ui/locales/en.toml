@@ -649,6 +649,8 @@ not_kept = "Kept screenshots couldn't go to the gallery: {why}"
 
 # The swipe-to-confirm controls.
 [confirm]
+export_partition = "Slide to export"
+import_partition = "Slide to write"
 disable_modules = "Slide to turn them all off"
 install_module = "Slide to install"
 install = "Slide to install"
@@ -675,6 +677,7 @@ remove = "Slide to remove"
 # What pages are called, both on the rows that open them and in their own
 # titles.
 [page]
+partitions = "Partition manager"
 root_modules = "Modules"
 home = "Home"
 wlan = "Wi-Fi"
@@ -1124,6 +1127,7 @@ in_specs = "Settings > About phone > All specs"
 # them in Latin ones. The English words answer in every language, so the
 # names every language borrows, such as adb and ota, are given here alone.
 [search.keys]
+partitions = "fenquguanli fqgl partition"
 root_modules = "modules magisk kernelsu sukisu apatch root"
 wlan = "wifi wlan"
 dual_boot = "dualboot multiboot linux"
@@ -1872,3 +1876,30 @@ other = "{n} modules"
 
 [shade]
 title = "Control centre"
+
+[partitions]
+reading = "Reading partitions…"
+unreadable = "Could not read the partitions"
+none = "No readable partitions"
+note = "Every readable partition under /dev/block/by-name. Export saves its contents as an .img file; importing overwrites the partition."
+device = "Device"
+export = "Export image"
+export_note = "Save the partition's whole contents as an .img file"
+import = "Import image"
+import_note = "Write an .img file into the partition, overwriting all of it"
+choose_image = "Choose image"
+choose_note = "Choose the .img file to write into this partition."
+chosen = "Chosen image"
+change_image = "Choose another image"
+warning = "Importing overwrites everything in this partition. Writing the wrong image to the wrong partition can keep the phone from starting."
+exporting = "Exporting {name}"
+importing = "Writing {name}"
+export_done = "Exported"
+import_done = "Written"
+export_failed = "Export failed"
+import_failed = "Write failed"
+exported_to = "Saved to {path}"
+imported_into = "Written into the {name} partition"
+export_stopped = "Stopped, with no image saved."
+keep_power = "Do not turn the phone off until it has finished."
+too_big = "The image takes {image}, more than the {partition} the partition holds."

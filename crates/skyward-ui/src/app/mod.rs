@@ -54,6 +54,7 @@ mod manager;
 mod modules;
 mod mount;
 mod nav;
+mod partitions;
 mod power;
 mod prefs;
 mod reboot;
@@ -82,6 +83,7 @@ pub use install::*;
 pub use manager::*;
 pub use modules::*;
 pub use mount::*;
+pub use partitions::*;
 pub use prefs::*;
 pub use reboot::*;
 pub use relabel::*;
@@ -164,6 +166,15 @@ pub enum Screen {
     /// filesystem page's, or what the system asked for before the recovery
     /// started.
     PartWork,
+    /// Every partition under /dev/block/by-name that can be read, each to
+    /// export as an image or write an image into.
+    Partitions,
+    /// One partition: what it is, and exporting it to an image or writing
+    /// one into it.
+    Partition,
+    /// Exporting a partition or writing an image into one under way, and
+    /// how it ended.
+    PartitionJob,
     Language,
     /// Whether the clock keeps the installed system's time zone, and the
     /// parts of the world to choose one from.
@@ -275,6 +286,11 @@ pub enum Confirm {
     DisableModules,
     /// Install the module from the zip the modules page holds.
     InstallModule,
+    /// Export the partition the page shows to an image file where it is to
+    /// go.
+    ExportPartition,
+    /// Write the image chosen into the partition the page shows.
+    ImportPartition,
 }
 
 /// What a control does when touched.
@@ -447,6 +463,16 @@ pub enum Action {
     OpenFilesystem(usize),
     /// Choose what to do to the partition that page shows.
     ChooseFs(FsChoice),
+    /// Open the page of the partition at this place in the list read.
+    OpenPartition(usize),
+    /// Choose what the partition's page does with it.
+    ChoosePartitionWork(PartitionWork),
+    /// Export the partition to this place.
+    PartitionExportTo(Place),
+    /// Choose an image in this place to write into the partition.
+    PartitionImport(Place),
+    /// Stop exporting the partition.
+    StopPartition,
     /// Stop copying, moving or deleting.
     StopJob,
     /// Join the network at this place in the list of those in range, with
@@ -682,6 +708,19 @@ pub enum Effect {
     /// Read the partitions for the filesystem page, which has just opened,
     /// telling them with [`App::set_filesystems`].
     ReadFilesystems,
+    /// Read the partitions under /dev/block/by-name for the partitions
+    /// page, telling them with [`App::set_partitions`].
+    ReadPartitions,
+    /// Export the partition `name` as an image file in `place`, telling how
+    /// it goes with [`App::partition_started`], [`App::partition_at`] and
+    /// [`App::partition_ended`].
+    ExportPartition { name: String, place: Place },
+    /// Write the image at `path`, from the top of `place`, into the
+    /// partition `name`, telling how it goes as [`Effect::ExportPartition`]
+    /// does.
+    ImportPartition { name: String, place: Place, path: String },
+    /// Stop exporting the partition under way.
+    StopPartition,
     /// Do `action` to the filesystem page's partition by its name, telling
     /// how it goes with [`App::part_work_started`], [`App::part_listed`],
     /// [`App::part_at`], [`App::part_ended`] and [`App::part_work_ended`];
