@@ -255,6 +255,8 @@ pub struct State {
     /// The partitions under /dev/block/by-name, as the runtime last read
     /// them, or why it could not; none until it has.
     pub partitions: Option<Result<Vec<PartitionRow>, String>>,
+    /// What is typed to find a partition on the partitions search page.
+    pub partition_search: Line,
     /// Which of them the page for one shows.
     pub part_chosen: usize,
     /// What the page of that partition does with it: export it, or write
@@ -441,6 +443,7 @@ impl Default for State {
             fs_action: FsAction::Repair,
             part_work: None,
             partitions: None,
+            partition_search: Line::default(),
             part_chosen: 0,
             partition_work: PartitionWork::Export,
             partition_export_to: Place::Storage,

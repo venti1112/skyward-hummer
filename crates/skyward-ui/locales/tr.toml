@@ -1739,6 +1739,9 @@ imported_into = "{name} bölümüne yazıldı"
 export_stopped = "Durduruldu, imaj kaydedilmedi."
 keep_power = "Bitene kadar telefonu kapatmayın."
 too_big = "İmaj {image} tutuyor, bölüm ise {partition} tutuyor."
+search = "Bölüm ara"
+search_hint = "Aramak için bölüm adı yazın"
+no_match = "Eşleşen bölüm yok"
 
 [smb]
 status = "Durum"

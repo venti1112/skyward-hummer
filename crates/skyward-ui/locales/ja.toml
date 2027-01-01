@@ -1722,6 +1722,9 @@ imported_into = "{name} パーティションに書き込みました"
 export_stopped = "停止しました。イメージは保存されていません。"
 keep_power = "完了するまで電源を切らないでください。"
 too_big = "イメージのサイズ {image} がパーティションの {partition} を超えています。"
+search = "パーティションを検索"
+search_hint = "パーティション名を入力して検索"
+no_match = "一致するパーティションがありません"
 
 [smb]
 status = "状態"

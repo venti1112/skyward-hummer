@@ -1739,6 +1739,9 @@ imported_into = "Đã ghi vào phân vùng {name}"
 export_stopped = "Đã dừng, chưa lưu ảnh nào."
 keep_power = "Không tắt điện thoại cho đến khi hoàn tất."
 too_big = "Ảnh chiếm {image}, lớn hơn {partition} của phân vùng."
+search = "Tìm kiếm phân vùng"
+search_hint = "Nhập tên phân vùng để tìm kiếm"
+no_match = "Không có phân vùng phù hợp"
 
 [smb]
 status = "Trạng thái"

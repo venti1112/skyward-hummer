@@ -203,6 +203,11 @@ impl App {
                     self.refresh();
                 }
             }
+            Action::ClearPartitionQuery => {
+                self.state.partition_search.clear();
+                self.edits += 1;
+                self.refresh();
+            }
             // Every app the module asks for that is installed and left out
             // goes in at once, and the runtime tells LSPosed in one write.
             Action::LsposedUseRecommended => {
@@ -978,6 +983,7 @@ impl App {
                 }
             }
             Screen::LsposedAdd => &mut self.state.lsposed_scope.as_mut().expect("the add page has a module").query,
+            Screen::PartitionSearch => &mut self.state.partition_search,
             Screen::SmbField(field) => match field {
                 SmbField::Server => &mut self.state.smb.server,
                 SmbField::Share => &mut self.state.smb.share,
@@ -1086,6 +1092,13 @@ impl App {
                 Screen::LsposedAdd => {
                     if let Some(&first) = self.state.lsposed_matches().first() {
                         return self.act(Action::LsposedApp(first), now);
+                    }
+                }
+                // Return opens the first partition the typing finds that can
+                // be opened.
+                Screen::PartitionSearch => {
+                    if let Some(k) = self.state.first_partition_match() {
+                        return self.act(Action::OpenPartition(k), now);
                     }
                 }
                 Screen::SmbField(_) => return self.back(now),

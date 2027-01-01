@@ -107,6 +107,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Filesystem => filesystem(cx),
         Screen::PartWork => part_work(cx),
         Screen::Partitions => partitions(cx),
+        Screen::PartitionSearch => partition_search(cx),
         Screen::Partition => partition(cx),
         Screen::PartitionJob => partition_job(cx),
         Screen::Smb => smb(cx),
@@ -2660,9 +2661,13 @@ pub fn partitions(cx: &Ctx) -> Frame {
 /// is too short for it.
 fn partitions_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
     let mut out = Vec::new();
     let top = t.m.content_top;
-    let y = widgets::section_first(&mut c, t, f, top, l.pick(texts::mount::PARTITIONS));
+    let search = Rect::new(m.margin, top, m.w as f32 - m.margin * 2.0, m.search_h);
+    widgets::search_capsule(&mut c, t, f, search, l.pick(texts::partitions::SEARCH));
+    out.push(Hit { rect: search, action: Action::Open(Screen::PartitionSearch) });
+    let y = widgets::section(&mut c, t, f, search.y + search.h + m.card_gap, l.pick(texts::mount::PARTITIONS));
     let bottom = match &s.partitions {
         None => widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::partitions::READING)).trail(Trail::None)]).bottom,
         Some(Err(why)) => {
@@ -2692,6 +2697,81 @@ fn partitions_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
         }
     };
     (c, out, bottom)
+}
+
+/// Finding a partition by name: the field, what the typing finds among the
+/// partitions read, and the keyboard held at the bottom while the list
+/// scrolls above it.
+pub fn partition_search(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let (mut c, mut out, mut bottom, mut caret, mut text) = partition_search_on(cx, long_page(cx));
+    if fitted(t, bottom) > c.h {
+        (c, out, bottom, caret, text) = partition_search_on(cx, sheet(cx, fitted(t, bottom), t.pal.bg));
+    }
+    let m = &t.m;
+    let kb_h = widgets::keyboard_height(t).ceil() as u32;
+    let mut keys_canvas = Canvas::new(m.w, kb_h);
+    let keys = widgets::keyboard(&mut keys_canvas, t, f, s.lang, 0.0, s.layer, &s.keys_held(), l.pick(texts::search::SEARCH));
+    let dock = Dock { canvas: keys_canvas, hits: keys.into_iter().map(|(rect, cap)| Hit { rect, action: Action::Type(cap) }).collect() };
+    Frame {
+        dock: Some(dock),
+        caret: Some(caret),
+        fields: vec![(Action::Caret, text)],
+        ..Frame::new(t, fit(c, t, bottom), out, l.pick(texts::partitions::SEARCH), t.m.content_top)
+    }
+}
+
+/// The partition search page drawn on `c`, which is given back with what
+/// the page answers to, where its content ends, and the field's cursor and
+/// text.
+#[allow(clippy::type_complexity)]
+fn partition_search_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32, widgets::Caret, widgets::TextBox) {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let w = m.w as f32 - m.margin * 2.0;
+    let field =
+        widgets::search_field(&mut c, t, f, m.margin, w, top + m.search_h / 2.0, &s.partition_search, l.pick(texts::partitions::SEARCH));
+    out.push(Hit { rect: field.text.rect, action: Action::Caret });
+    if let Some(rect) = field.clear {
+        out.push(Hit { rect, action: Action::ClearPartitionQuery });
+    }
+    let top = field.field.y + field.field.h + m.dp(12.0);
+    let bottom = match &s.partitions {
+        None => widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::partitions::READING)).trail(Trail::None)]).bottom,
+        Some(Err(why)) => {
+            let y = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::partitions::UNREADABLE)).trail(Trail::None)]).bottom;
+            widgets::footnote(&mut c, t, f, y, why)
+        }
+        Some(Ok(_)) if s.partition_search.as_str().trim().is_empty() => {
+            widgets::footnote(&mut c, t, f, top, l.pick(texts::partitions::SEARCH_HINT))
+        }
+        Some(Ok(rows)) => {
+            let matches = s.partition_matches();
+            if matches.is_empty() {
+                widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::partitions::NO_MATCH)).trail(Trail::None)]).bottom
+            } else {
+                let subs: Vec<String> = matches
+                    .iter()
+                    .map(|&k| match rows[k].size {
+                        Some(size) => fmt::bytes(size),
+                        None => l.pick(texts::common::UNREADABLE).to_string(),
+                    })
+                    .collect();
+                let shown: Vec<Row> = matches.iter().zip(&subs).map(|(&k, sub)| Row::new(&rows[k].name).subtitle(sub)).collect();
+                let list = widgets::list(&mut c, t, f, top, &shown);
+                let opened: Vec<Hit> = matches
+                    .iter()
+                    .zip(&list.rows)
+                    .filter_map(|(&k, rect)| rows[k].size.map(|_| Hit { rect: *rect, action: Action::OpenPartition(k) }))
+                    .collect();
+                out.extend(opened);
+                list.bottom
+            }
+        }
+    };
+    (c, out, bottom, field.caret, field.text)
 }
 
 /// One partition: what it is, and exporting it as an image or writing an
@@ -2769,7 +2849,7 @@ pub fn partition(cx: &Ctx) -> Frame {
         PartitionWork::Import => {
             let mut y = list.bottom;
             if let Some(image) = &s.partition_import {
-                y = widgets::info_card(&mut c, t, f, y, &[
+                y = widgets::info_card(&mut c, t, f, y + t.m.card_gap, &[
                     (l.pick(texts::partitions::CHOSEN), image.name.clone()),
                     (l.pick(texts::common::LOCATION), format!("{} · {}", place_name(l, image.place), image.path)),
                     (l.pick(texts::common::SIZE), fmt::bytes(image.size)),

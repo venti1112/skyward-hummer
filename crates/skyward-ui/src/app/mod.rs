@@ -193,6 +193,8 @@ pub enum Screen {
     /// One partition: what it is, and exporting it to an image or writing
     /// one into it.
     Partition,
+    /// Finding a partition by name, typed on the screen's keyboard.
+    PartitionSearch,
     /// Exporting a partition or writing an image into one under way, and
     /// how it ended.
     PartitionJob,
@@ -367,6 +369,8 @@ pub enum Action {
     LsposedUseRecommended,
     /// Empty what is typed to find an app to add to a scope.
     ClearLsposedQuery,
+    /// Empty what is typed to find a partition.
+    ClearPartitionQuery,
     /// Choose a zip in `place`, internal storage or the virtual SD card, to
     /// install as a module.
     ModuleFile(Place),

@@ -1722,6 +1722,9 @@ imported_into = "已写入 {name} 分区"
 export_stopped = "已停止，未导出任何内容。"
 keep_power = "完成前，请不要关机。"
 too_big = "镜像大小 {image} 超过分区的 {partition}。"
+search = "搜索分区"
+search_hint = "输入分区名称进行搜索"
+no_match = "没有匹配的分区"
 
 [smb]
 status = "状态"

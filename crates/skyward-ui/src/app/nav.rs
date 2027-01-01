@@ -316,6 +316,7 @@ impl App {
             Screen::Partition => self.state.partition_import = None,
             // Leaving the scope page puts down the module it managed.
             Screen::LsposedScope => self.state.lsposed_scope = None,
+            Screen::PartitionSearch => self.state.partition_search.clear(),
             // Exporting may be stopped with its button; writing an image
             // into a partition goes on to its end.
             Screen::PartitionJob => {
@@ -443,6 +444,11 @@ impl App {
             Screen::Mount => vec![Effect::ReadMounts],
             Screen::Filesystems => vec![Effect::ReadFilesystems],
             Screen::Partitions => vec![Effect::ReadPartitions],
+            Screen::PartitionSearch => {
+                self.state.partition_search.clear();
+                self.state.layer = Layer::Letters;
+                Vec::new()
+            }
             Screen::Modules => vec![Effect::ReadModules],
             Screen::Lsposed => vec![Effect::ReadLsposed],
             Screen::Slot | Screen::Reboot => vec![Effect::ReadSlots],

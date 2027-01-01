@@ -1756,6 +1756,9 @@ imported_into = "Gravada na partição {name}"
 export_stopped = "Parado, sem salvar nenhuma imagem."
 keep_power = "Não desligue o telefone até terminar."
 too_big = "A imagem ocupa {image}, mais que os {partition} da partição."
+search = "Pesquisar partições"
+search_hint = "Digite o nome de uma partição para pesquisar"
+no_match = "Nenhuma partição corresponde"
 
 [smb]
 status = "Status"

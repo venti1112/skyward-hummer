@@ -38,6 +38,7 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         | Screen::Filesystem
         | Screen::PartWork
         | Screen::Partitions
+        | Screen::PartitionSearch
         | Screen::Partition
         | Screen::PartitionJob
         | Screen::Smb

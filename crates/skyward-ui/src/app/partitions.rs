@@ -66,6 +66,23 @@ impl State {
     pub fn partition_row(&self) -> Option<&PartitionRow> {
         self.partitions.as_ref()?.as_ref().ok()?.get(self.part_chosen)
     }
+
+    /// The partitions matching what is typed on the search page, by their
+    /// place in the list: their names hold it, case not counted.
+    pub fn partition_matches(&self) -> Vec<usize> {
+        let query = self.partition_search.as_str().trim().to_lowercase();
+        if query.is_empty() {
+            return Vec::new();
+        }
+        let Some(Ok(rows)) = &self.partitions else { return Vec::new() };
+        rows.iter().enumerate().filter(|(_, row)| row.name.to_lowercase().contains(&query)).map(|(i, _)| i).collect()
+    }
+
+    /// The first partition the typing finds that can be opened.
+    pub fn first_partition_match(&self) -> Option<usize> {
+        let Some(Ok(rows)) = &self.partitions else { return None };
+        self.partition_matches().into_iter().find(|&i| rows.get(i).is_some_and(|row| row.size.is_some()))
+    }
 }
 
 impl App {
@@ -186,6 +203,34 @@ mod tests {
         assert!(fr.canvas.h > screen * 3, "80 partitions take more than three screens of {screen}");
         let last = fr.hits.iter().find(|h| h.action == Action::OpenPartition(79)).expect("the last partition opens");
         assert!(last.rect.y + last.rect.h <= fr.canvas.h as f32, "all of it is on the page");
+    }
+
+    #[test]
+    fn the_partitions_page_opens_a_search_that_finds_a_partition_by_name() {
+        let (f, i) = (fonts(), info());
+        let mut app = page(&f, &i);
+        assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::PartitionSearch)), vec![]);
+        assert_eq!(app.screen(), Screen::PartitionSearch);
+        type_text(&mut app, &f, &i, "data");
+        assert_eq!(app.state.partition_matches(), [2], "userdata by the part of its name typed");
+        let hits: Vec<Action> = app.frame(&f, &i).hits.iter().map(|h| h.action).collect();
+        assert!(hits.contains(&Action::OpenPartition(2)));
+        assert_eq!(tap(&mut app, &f, &i, Action::Type(Cap::Enter)), vec![]);
+        assert_eq!(app.screen(), Screen::Partition);
+        assert_eq!(app.state.partition_row().expect("the partition opened").name, "userdata");
+    }
+
+    #[test]
+    fn a_partition_search_finds_nothing_and_says_so() {
+        let (f, i) = (fonts(), info());
+        let mut app = page(&f, &i);
+        tap(&mut app, &f, &i, Action::Open(Screen::PartitionSearch));
+        type_text(&mut app, &f, &i, "zzz");
+        assert!(app.state.partition_matches().is_empty());
+        let fr = app.frame(&f, &i);
+        assert!(fr.hits.iter().all(|h| !matches!(h.action, Action::OpenPartition(_))));
+        tap(&mut app, &f, &i, Action::ClearPartitionQuery);
+        assert_eq!(app.state.partition_search.as_str(), "");
     }
 
     #[test]

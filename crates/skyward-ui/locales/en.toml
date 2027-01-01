@@ -2020,6 +2020,9 @@ imported_into = "Written into the {name} partition"
 export_stopped = "Stopped, with no image saved."
 keep_power = "Do not turn the phone off until it has finished."
 too_big = "The image takes {image}, more than the {partition} the partition holds."
+search = "Search partitions"
+search_hint = "Type a partition name to search"
+no_match = "No partitions match"
 
 [smb]
 status = "Status"

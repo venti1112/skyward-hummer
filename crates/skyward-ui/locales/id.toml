@@ -1722,6 +1722,9 @@ imported_into = "Ditulis ke partisi {name}"
 export_stopped = "Dihentikan, tanpa menyimpan citra."
 keep_power = "Jangan matikan ponsel sampai selesai."
 too_big = "Citra membutuhkan {image}, lebih dari {partition} yang dimiliki partisi."
+search = "Cari partisi"
+search_hint = "Ketik nama partisi untuk mencari"
+no_match = "Tidak ada partisi yang cocok"
 
 [smb]
 status = "Status"
