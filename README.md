@@ -46,7 +46,7 @@ features and adds the Ace 5 Pro port and the features below.
 
 ### From upstream Skyward
 
-These come from [Skyward](https://github.com/kirklin/skyward) 0.6.1 and are not
+These come from [Skyward](https://github.com/kirklin/skyward) 0.7.0 and are not
 specific to this port:
 
 - **Dual boot** a second system beside the installed one, and switch from the home page.
@@ -67,7 +67,7 @@ specific to this port:
 
 ### Added by this fork
 
-These are the changes this fork adds on top of upstream 0.6.1 (`fdabdfe`):
+These are the changes this fork adds on top of upstream 0.7.0 (`5a2e966`):
 
 - **OnePlus Ace 5 Pro support** (`hummer`, PKR110), with the device config and hardware bring-up described below.
 - **Virtual SD card support for the multi-system toolbox**: mounts the shared `rannki` partition the toolbox keeps in the phone's own storage (at `/rannkiSD` in recovery); packages/modules can be picked from the card, backups can be saved to it, and it is exposed as a second storage over MTP. No entries appear when the partition is absent.
@@ -178,7 +178,7 @@ The build uses the Rust toolchain in `rust-toolchain.toml`, its
 for the phone and the packer for the computer:
 
 ```sh
-cargo ndk -t arm64-v8a --platform 30 build --release -p skyward
+cargo ndk -t arm64-v8a --platform 30 build --release -p skyward -p skyward-icu
 cargo build --release -p skyward-pack
 ```
 
@@ -205,6 +205,7 @@ target/release/skyward-pack recovery \
   --stock stock/hummer/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
+  --icu target/aarch64-linux-android/release/libicu.so \
   --config devices/hummer.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \

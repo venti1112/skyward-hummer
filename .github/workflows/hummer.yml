@@ -68,7 +68,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build the recovery service for the phone
-        run: cargo ndk -t arm64-v8a --platform 30 build --locked --release -p skyward
+        run: cargo ndk -t arm64-v8a --platform 30 build --locked --release -p skyward -p skyward-icu
       # It runs as a second system's first program, before any library is
       # there to load.
       - name: Build the second system's first program, static
@@ -97,6 +97,7 @@ jobs:
           target/release/skyward-pack recovery --stock "stock/$DEVICE/recovery.img" \
             --binary target/aarch64-linux-android/release/skyward \
             --system-init target/system-init/aarch64-linux-android/release/system-init \
+            --icu target/aarch64-linux-android/release/libicu.so \
             --config "devices/$DEVICE.toml" --font resources/fonts/MiSansVF.ttf \
             --mono resources/fonts/KirkMono-Regular.ttf --mono-license resources/fonts/KirkMono-OFL.txt \
             --out "out/$name.img"

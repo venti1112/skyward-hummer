@@ -36,7 +36,7 @@
 
 ### 上游 Skyward 的功能
 
-这些功能来自 [Skyward](https://github.com/kirklin/skyward) 0.6.1，不是本移植特有的：
+这些功能来自 [Skyward](https://github.com/kirklin/skyward) 0.7.0，不是本移植特有的：
 
 - **双系统**：在已装系统旁边安装第二系统，在首页切换。
 - **解密 data 分区**：用锁屏密码解密。
@@ -55,7 +55,7 @@
 
 ### 本分支外加的功能
 
-这些是本分支在上游 0.6.1（`fdabdfe`）之后的提交中增加的功能：
+这些是本分支在上游 0.7.0（`5a2e966`）之后的提交中增加的功能：
 
 - **一加 Ace 5 Pro 支持**（`hummer`，PKR110），设备配置和硬件适配见下表。
 - **多系统工具箱虚拟 SD 卡支持**：挂载工具箱在手机自身分区划出的共享分区 `rannki`（recovery 内挂载到 `/rannkiSD`）；可从卡上选安装包/模块、把备份存到卡上，MTP 下作为第二个存储暴露。无此分区时不出现入口。
@@ -134,7 +134,7 @@ Skyward 可以在手机自身分区中已装的 ColorOS 或第三方 ROM 旁边�
 构建使用 `rust-toolchain.toml` 指定的 Rust 工具链、它的 `aarch64-linux-android` 目标、Android NDK r29 和 [cargo-ndk](https://github.com/bbqsrc/cargo-ndk)。recovery 服务针对手机构建，打包工具针对电脑构建：
 
 ```sh
-cargo ndk -t arm64-v8a --platform 30 build --release -p skyward
+cargo ndk -t arm64-v8a --platform 30 build --release -p skyward -p skyward-icu
 cargo build --release -p skyward-pack
 ```
 
@@ -159,6 +159,7 @@ target/release/skyward-pack recovery \
   --stock stock/hummer/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
+  --icu target/aarch64-linux-android/release/libicu.so \
   --config devices/hummer.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \

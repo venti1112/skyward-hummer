@@ -14,6 +14,7 @@ members = [
     "crates/skyward-ui",
     "crates/skyward-crypto",
     "crates/skyward-files",
+    "crates/skyward-icu",
     "crates/skyward-info",
     "crates/skyward-install",
     "crates/skyward-mtp",
@@ -30,7 +31,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.6.1-hummer.1"
+version = "0.7.0-hummer.1"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 
