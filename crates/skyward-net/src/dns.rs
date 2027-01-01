@@ -238,13 +238,26 @@ mod tests {
         s.write_all(&reply).unwrap();
     }
 
+    /// Sockets of both kinds on one loopback port, for a server that answers
+    /// over UDP and TCP: a port taken by another test in between is tried
+    /// again.
+    fn on_both_protocols() -> (UdpSocket, std::net::TcpListener) {
+        for _ in 0..64 {
+            let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+            let port = udp.local_addr().unwrap().port();
+            if let Ok(tcp) = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
+                return (udp, tcp);
+            }
+        }
+        panic!("no loopback port is free for both UDP and TCP");
+    }
+
     /// A server on this computer that answers the way one on the network
     /// does: over UDP with the answer cut short, then whole over TCP.
     #[test]
     fn an_answer_too_long_for_a_datagram_is_asked_for_again_over_tcp() {
-        let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let (udp, tcp) = on_both_protocols();
         let port = udp.local_addr().unwrap().port();
-        let tcp = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
         let server = std::thread::spawn(move || {
             let mut buf = [0u8; 1500];
             let (n, from) = udp.recv_from(&mut buf).unwrap();
@@ -260,9 +273,8 @@ mod tests {
     /// never lets the answers back in.
     #[test]
     fn a_server_whose_answers_never_come_over_udp_is_asked_over_tcp() {
-        let udp = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let (udp, tcp) = on_both_protocols();
         let port = udp.local_addr().unwrap().port();
-        let tcp = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
         let server = std::thread::spawn(move || answer_over_tcp(tcp));
         let found = ask_server("update.example.com", SocketAddrV4::new(Ipv4Addr::LOCALHOST, port)).unwrap();
         server.join().unwrap();
