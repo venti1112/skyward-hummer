@@ -1508,6 +1508,13 @@ struct Pages<'a> {
     relabeler: Option<filework::Worker>,
     /// Installing a module from a zip, until it has ended.
     module_installer: Option<modules::Worker>,
+    /// Reading the apps and the scope of an LSPosed module, until it has.
+    lsposed_worker: Option<lsposed::Worker>,
+    /// The module the worker reads the scope of.
+    lsposed_module: Option<String>,
+    /// The module whose scope page asked for a read while another was under
+    /// way, to read once it has.
+    lsposed_wanted: Option<String>,
     /// Backing up or restoring under way.
     backuper: Option<backup::Worker>,
     /// Exporting a partition or writing an image into one under way.
@@ -1842,6 +1849,9 @@ impl<'a> Pages<'a> {
             worker: None,
             relabeler: None,
             module_installer: None,
+            lsposed_worker: None,
+            lsposed_module: None,
+            lsposed_wanted: None,
             backuper: None,
             partitioner: None,
             smb: None,
@@ -2066,6 +2076,7 @@ impl<'a> Pages<'a> {
         self.relabel_told(now);
         self.parts_told(now)?;
         self.modules_told(now)?;
+        self.lsposed_told();
         self.backup_told(now);
         self.partitions_told(now);
         self.smb_told(now)?;
@@ -2299,6 +2310,9 @@ impl<'a> Pages<'a> {
         if let Some(m) = &self.module_installer {
             fds.push(m.fd());
         }
+        if let Some(l) = &self.lsposed_worker {
+            fds.push(l.fd());
+        }
         fds.push(self.readings.fd());
         wait(&fds, timeout)
     }
@@ -2320,6 +2334,7 @@ impl<'a> Pages<'a> {
             || self.decryptor.is_some()
             || self.part_worker.is_some()
             || self.module_installer.is_some()
+            || self.lsposed_worker.is_some()
             || self.checker.is_some()
             || self.downloader.is_some()
             || self.skyward_checker.is_some()
@@ -3434,6 +3449,35 @@ impl Pages<'_> {
                 let done = lsposed::disable_all().map(|_| ());
                 self.lsposed_written(done, now);
             }
+            // The apps installed on the phone are read once and kept; a
+            // module's scope is read again for each page that shows it. A
+            // read asked for meanwhile waits for the one under way.
+            Effect::ReadLsposedScope { module } => {
+                if self.lsposed_worker.is_some() {
+                    self.lsposed_wanted = Some(module);
+                } else {
+                    let apps = self.app.state.lsposed_apps.clone();
+                    match lsposed::Worker::start(lsposed::Task::Scope { module: module.clone(), apps }) {
+                        Ok(worker) => {
+                            self.lsposed_worker = Some(worker);
+                            self.lsposed_module = Some(module);
+                        }
+                        Err(e) => self.app.lsposed_scope_failed(&module, &format!("{e:#}")),
+                    }
+                }
+            }
+            Effect::SetLsposedScoped { module, app, scoped } => {
+                if let Err(e) = lsposed::set_scoped(&module, &app, scoped) {
+                    let why = format!("{e:#}");
+                    self.app.lsposed_scope_denied(&app, scoped, &why, now);
+                }
+            }
+            Effect::SetLsposedScopedMany { module, apps, scoped } => {
+                if let Err(e) = lsposed::set_scoped_many(&module, &apps, scoped) {
+                    let why = format!("{e:#}");
+                    self.app.lsposed_scope_bulk_denied(&apps, scoped, &why, now);
+                }
+            }
             // The place lists a path from its own top, and the zip is
             // opened from where that is: internal storage is the owner's
             // shared storage, which is only there once its files are open.
@@ -3827,6 +3871,43 @@ impl Pages<'_> {
                 let why = format!("{e:#}");
                 self.app.set_modules(modules::read());
                 self.app.modules_failed(&why, now);
+            }
+        }
+    }
+
+    /// What reading the apps and the scope of an LSPosed module told.
+    fn lsposed_told(&mut self) {
+        let module = self.lsposed_module.clone();
+        let told = self.lsposed_worker.as_ref().map(lsposed::Worker::events).unwrap_or_default();
+        let mut ended = false;
+        for event in told {
+            match event {
+                lsposed::Event::Done { apps, scoped } => {
+                    if let Some(module) = &module {
+                        self.app.lsposed_scope_read(module, apps, scoped);
+                    }
+                    ended = true;
+                }
+                lsposed::Event::Failed(why) => {
+                    if let Some(module) = &module {
+                        self.app.lsposed_scope_failed(module, &why);
+                    }
+                    ended = true;
+                }
+            }
+        }
+        if ended || self.lsposed_worker.as_ref().is_some_and(lsposed::Worker::ended) {
+            self.lsposed_worker = None;
+            self.lsposed_module = None;
+            if let Some(module) = self.lsposed_wanted.take() {
+                let apps = self.app.state.lsposed_apps.clone();
+                match lsposed::Worker::start(lsposed::Task::Scope { module: module.clone(), apps }) {
+                    Ok(worker) => {
+                        self.lsposed_worker = Some(worker);
+                        self.lsposed_module = Some(module);
+                    }
+                    Err(e) => self.app.lsposed_scope_failed(&module, &format!("{e:#}")),
+                }
             }
         }
     }

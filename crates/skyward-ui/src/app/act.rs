@@ -149,6 +149,83 @@ impl App {
                 self.refresh();
                 return vec![Effect::SetLsposedServed { package, served }];
             }
+            // The scope page opens on the module's name, and the runtime
+            // reads the apps and the module's scope for it.
+            Action::LsposedScope(i) => {
+                let Some(module) = self.state.lsposed_at(i) else { return Vec::new() };
+                let (package, name) = (module.package.clone(), module.name.clone());
+                let recommended = module.recommended.iter().cloned().collect();
+                let static_scope = module.static_scope;
+                self.state.lsposed_scope = Some(LsposedScope {
+                    module: package.clone(),
+                    name,
+                    query: Line::default(),
+                    scoped: BTreeSet::new(),
+                    recommended,
+                    static_scope,
+                    loading: true,
+                    failed: None,
+                });
+                self.open(Screen::LsposedScope);
+                return vec![Effect::ReadLsposedScope { module: package }];
+            }
+            Action::LsposedAdd => {
+                let Some(scope) = self.state.lsposed_scope.as_mut() else { return Vec::new() };
+                scope.query.clear();
+                self.state.layer = Layer::Letters;
+                self.open(Screen::LsposedAdd);
+            }
+            // The scope switches move at once; the runtime then tells
+            // LSPosed and says so where it could not.
+            Action::LsposedApp(i) => {
+                let Some(app) = self.state.lsposed_apps.as_ref().and_then(|apps| apps.get(i)) else { return Vec::new() };
+                let package = app.package.clone();
+                let Some(scope) = self.state.lsposed_scope.as_mut() else { return Vec::new() };
+                let scoped = !scope.scoped.contains(&package);
+                if scoped {
+                    scope.scoped.insert(package.clone());
+                } else {
+                    scope.scoped.remove(&package);
+                }
+                let count = scope.scoped.len();
+                let module = scope.module.clone();
+                if let Some(Ok(store)) = self.state.lsposed.as_mut()
+                    && let Some(m) = store.modules.iter_mut().find(|m| m.package == module)
+                {
+                    m.scope = count;
+                }
+                self.refresh();
+                return vec![Effect::SetLsposedScoped { module, app: package, scoped }];
+            }
+            Action::ClearLsposedQuery => {
+                if let Some(scope) = self.state.lsposed_scope.as_mut() {
+                    scope.query.clear();
+                    self.refresh();
+                }
+            }
+            // Every app the module asks for that is installed and left out
+            // goes in at once, and the runtime tells LSPosed in one write.
+            Action::LsposedUseRecommended => {
+                let missing = self.state.lsposed_recommended_missing();
+                let Some(apps) = self.state.lsposed_apps.as_ref() else { return Vec::new() };
+                let packages: Vec<String> = missing.iter().filter_map(|&i| apps.get(i).map(|app| app.package.clone())).collect();
+                if packages.is_empty() {
+                    return Vec::new();
+                }
+                let Some(scope) = self.state.lsposed_scope.as_mut() else { return Vec::new() };
+                for package in &packages {
+                    scope.scoped.insert(package.clone());
+                }
+                let count = scope.scoped.len();
+                let module = scope.module.clone();
+                if let Some(Ok(store)) = self.state.lsposed.as_mut()
+                    && let Some(m) = store.modules.iter_mut().find(|m| m.package == module)
+                {
+                    m.scope = count;
+                }
+                self.refresh();
+                return vec![Effect::SetLsposedScopedMany { module, apps: packages, scoped: true }];
+            }
             // A zip is chosen in internal storage or on the virtual SD card,
             // as a package is on the install page, and installed as a module
             // rather than a package. Internal storage waits on the owner's
@@ -900,6 +977,7 @@ impl App {
                     Field::Password => &mut self.state.password,
                 }
             }
+            Screen::LsposedAdd => &mut self.state.lsposed_scope.as_mut().expect("the add page has a module").query,
             Screen::SmbField(field) => match field {
                 SmbField::Server => &mut self.state.smb.server,
                 SmbField::Share => &mut self.state.smb.share,
@@ -1003,6 +1081,13 @@ impl App {
                     }
                 }
                 Screen::BackupName => return self.backup_name_typed(now),
+                // Return scopes the module to the first app the typing
+                // finds, where one does.
+                Screen::LsposedAdd => {
+                    if let Some(&first) = self.state.lsposed_matches().first() {
+                        return self.act(Action::LsposedApp(first), now);
+                    }
+                }
                 Screen::SmbField(_) => return self.back(now),
                 // A password the network's protection cannot take is turned
                 // down here; one it can goes, and the WLAN page shows how

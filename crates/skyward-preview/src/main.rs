@@ -144,6 +144,8 @@ fn phone_lsposed() -> Lsposed {
         description: Some("Hooks the system to add what the stock settings leave out.".into()),
         enabled,
         scope,
+        recommended: Vec::new(),
+        static_scope: false,
     };
     Lsposed {
         installed: true,

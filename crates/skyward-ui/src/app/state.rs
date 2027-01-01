@@ -278,6 +278,11 @@ pub struct State {
     /// LSPosed's modules, as the runtime last read them, or why it could
     /// not; none until it has.
     pub lsposed: Option<Result<Lsposed, String>>,
+    /// The apps installed on the phone, as last read to manage LSPosed's
+    /// scopes; none until they have been.
+    pub lsposed_apps: Option<Vec<InstalledApp>>,
+    /// The LSPosed module whose scope is being managed, and how it stands.
+    pub lsposed_scope: Option<LsposedScope>,
     /// The page asked for while the data partition was closed, which opens
     /// once the partition has: the modules page, which is read from it.
     pub decrypt_after: Option<Screen>,
@@ -445,6 +450,8 @@ impl Default for State {
             choosing: Wanted::Package,
             module_job: None,
             lsposed: None,
+            lsposed_apps: None,
+            lsposed_scope: None,
             decrypt_after: None,
             decrypt_prompted: false,
             keep_lock: false,

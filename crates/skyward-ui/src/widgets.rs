@@ -2238,8 +2238,9 @@ pub struct ModuleCard<'a> {
     pub served: bool,
     /// What the button at the foot says, where the card has one.
     pub action: Option<&'a str>,
-    /// The button takes the removal back rather than asks for it.
-    pub undo: bool,
+    /// The button is an accent one rather than a destructive one: taking a
+    /// removal back, or opening another page.
+    pub accent: bool,
 }
 
 /// Where the cards drawn end, and on each of them the switch that serves
@@ -2344,7 +2345,7 @@ pub fn module_cards(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, cards: &[Mod
             Some(action) => {
                 let action_w = c.text_width(&f.heading, action, action_px) + m.dp(MODULE_ACTION_PAD * 2.0);
                 let action_x = right - m.dp(MODULE_PAD) - action_w;
-                let (fill, ink) = if card.undo { (t.pal.badge, t.pal.accent) } else { (t.pal.danger_soft, t.pal.danger) };
+                let (fill, ink) = if card.accent { (t.pal.badge, t.pal.accent) } else { (t.pal.danger_soft, t.pal.danger) };
                 c.fill_round_rect(action_x, cy, action_w, action_h, action_h / 2.0, fill);
                 c.text_center_in(&f.heading, action, action_x + action_w / 2.0, cy + action_h / 2.0, action_px, ink, action_w - m.dp(MODULE_ACTION_PAD));
                 actions.push(Rect::new(action_x - m.dp(8.0), cy - m.dp(7.0), action_w + m.dp(8.0), action_h + m.dp(14.0)));
@@ -4207,7 +4208,7 @@ mod tests {
                 id: "busybox",
                 served: true,
                 action: Some("Remove"),
-                undo: false,
+                accent: false,
             }
         }
         let top = 100.0;

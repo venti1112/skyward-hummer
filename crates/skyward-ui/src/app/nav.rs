@@ -314,6 +314,8 @@ impl App {
             // The image chosen for the partition is put down on leaving its
             // page.
             Screen::Partition => self.state.partition_import = None,
+            // Leaving the scope page puts down the module it managed.
+            Screen::LsposedScope => self.state.lsposed_scope = None,
             // Exporting may be stopped with its button; writing an image
             // into a partition goes on to its end.
             Screen::PartitionJob => {

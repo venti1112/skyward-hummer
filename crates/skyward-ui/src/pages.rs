@@ -5,7 +5,7 @@ use crate::app::{
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, SmbField, SmbStatus, SortBy, Source, State, Switch, SystemsWork, Target, TextChoice, UsbDrive, UsbLink,
     Wanted, Wipe,
     ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SMB_MOUNT, TARGETS, TIME_ZONES, UTC, WIPES, installs,
-    listed, slider_place, starting,
+    listed, lsposed_app_name, slider_place, starting,
 };
 use crate::canvas::Canvas;
 use crate::color::Rgba;
@@ -100,6 +100,8 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Modules => modules(cx),
         Screen::ModuleInstall => module_install(cx),
         Screen::Lsposed => lsposed(cx),
+        Screen::LsposedScope => lsposed_scope(cx),
+        Screen::LsposedAdd => lsposed_add(cx),
         Screen::Relabel => relabel(cx),
         Screen::Filesystems => filesystems(cx),
         Screen::Filesystem => filesystem(cx),
@@ -3066,7 +3068,7 @@ fn modules_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
             id: &m.id,
             served: !m.disabled,
             action: Some(actions[i]),
-            undo: m.removing,
+            accent: m.removing,
         })
         .collect();
     let cards = widgets::module_cards(&mut c, t, f, y, &cards);
@@ -3183,12 +3185,13 @@ fn lsposed_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
             tags: &tags[i],
             id: &m.package,
             served: m.enabled,
-            action: None,
-            undo: false,
+            action: Some(l.pick(texts::lsposed::SCOPE_TITLE)),
+            accent: true,
         })
         .collect();
     let cards = widgets::module_cards(&mut c, t, f, y, &cards);
     out.extend(hits(&cards.switches, &(0..store.modules.len()).map(Action::LsposedServed).collect::<Vec<_>>()));
+    out.extend(hits(&cards.actions, &(0..store.modules.len()).map(Action::LsposedScope).collect::<Vec<_>>()));
     let (label, danger) = confirm_label(Confirm::DisableLsposed, s);
     let track = widgets::confirm(&mut c, t, f, cards.bottom + t.m.dp(24.0), label, danger, s.confirm);
     out.push(Hit { rect: track, action: Action::Confirm(Confirm::DisableLsposed) });
@@ -3208,6 +3211,167 @@ fn lsposed_sub(l: Lang, m: &LspModule) -> String {
     }
     parts.push(texts::lsposed::scope(l, m.scope));
     parts.join(", ")
+}
+
+/// The apps one LSPosed module is scoped to, a switch for each that takes it
+/// out, and the row that opens the page to add another.
+pub fn lsposed_scope(cx: &Ctx) -> Frame {
+    let (t, l) = (cx.t, cx.state.lang);
+    let (mut c, mut out, mut bottom) = lsposed_scope_on(cx, long_page(cx));
+    if fitted(t, bottom) > c.h {
+        (c, out, bottom) = lsposed_scope_on(cx, sheet(cx, fitted(t, bottom), t.pal.bg));
+    }
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::lsposed::SCOPE_TITLE), t.m.content_top)
+}
+
+/// The scope page drawn on `c`, which is given back with what the page
+/// answers to and where its content ends: past the end of `c`, where `c` is
+/// too short for it.
+fn lsposed_scope_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let Some(scope) = &s.lsposed_scope else { unreachable!("the scope page is for an LSPosed module") };
+    let y = widgets::section_first(&mut c, t, f, top, &scope.name);
+    let bottom = if scope.loading {
+        widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::lsposed::READING_APPS)).trail(Trail::None)]).bottom
+    } else if let Some(why) = &scope.failed {
+        let list = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::lsposed::UNREADABLE_APPS)).trail(Trail::None)]);
+        widgets::footnote(&mut c, t, f, list.bottom, why)
+    } else {
+        let apps = s.lsposed_apps.as_deref().unwrap_or(&[]);
+        let scoped: Vec<usize> = apps.iter().enumerate().filter(|(_, app)| scope.scoped.contains(&app.package)).map(|(i, _)| i).collect();
+        let recommended_missing: Vec<usize> = apps
+            .iter()
+            .enumerate()
+            .filter(|(_, app)| scope.recommended.contains(&app.package) && !scope.scoped.contains(&app.package))
+            .map(|(i, _)| i)
+            .collect();
+        let mut visible: Vec<usize> = if scope.static_scope {
+            scoped.iter().copied().filter(|&i| scope.recommended.contains(&apps[i].package)).collect()
+        } else {
+            scoped
+        };
+        visible.extend(recommended_missing.iter().copied());
+        let y = if visible.is_empty() {
+            widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::lsposed::NO_SCOPED)).trail(Trail::None)]).bottom
+        } else {
+            let names: Vec<String> = visible.iter().map(|&i| lsposed_app_name(l, &apps[i])).collect();
+            let subs: Vec<String> = visible
+                .iter()
+                .map(|&i| lsposed_app_sub(l, &apps[i].package, scope.recommended.contains(&apps[i].package)))
+                .collect();
+            let rows: Vec<Row> = visible
+                .iter()
+                .zip(names.iter().zip(&subs))
+                .map(|(&i, (name, sub))| {
+                    let app = &apps[i];
+                    Row::new(name).subtitle(sub).trail(Trail::Switch(scope.scoped.contains(&app.package)))
+                })
+                .collect();
+            let list = widgets::list(&mut c, t, f, y, &rows);
+            out.extend(hits(&list.rows, &visible.iter().map(|&i| Action::LsposedApp(i)).collect::<Vec<_>>()));
+            list.bottom
+        };
+        let mut y = y;
+        if !recommended_missing.is_empty() {
+            let recommended =
+                widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::lsposed::USE_RECOMMENDED)).trail(Trail::None)]);
+            out.extend(hits(&recommended.rows, &[Action::LsposedUseRecommended]));
+            y = recommended.bottom;
+        }
+        if !scope.static_scope {
+            let add = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::lsposed::ADD_APP)).trail(Trail::None)]);
+            out.extend(hits(&add.rows, &[Action::LsposedAdd]));
+            y = add.bottom;
+        }
+        let y = widgets::footnote(&mut c, t, f, y, l.pick(texts::lsposed::SCOPE_NOTE));
+        if scope.static_scope {
+            widgets::footnote(&mut c, t, f, y, l.pick(texts::lsposed::STATIC_NOTE))
+        } else {
+            y
+        }
+    };
+    (c, out, bottom)
+}
+
+/// What an app's row says under its name: the package it goes by, and that
+/// the module asks for it where it does.
+fn lsposed_app_sub(l: Lang, package: &str, recommended: bool) -> String {
+    match recommended {
+        true => format!("{package} · {}", l.pick(texts::lsposed::RECOMMENDED)),
+        false => package.to_string(),
+    }
+}
+
+/// Finding an app to add to a module's scope: the field, what the typing
+/// finds among the apps installed, and the keyboard held at the bottom
+/// while the list scrolls above it.
+pub fn lsposed_add(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let (mut c, mut out, mut bottom, mut caret, mut text) = lsposed_add_on(cx, long_page(cx));
+    if fitted(t, bottom) > c.h {
+        (c, out, bottom, caret, text) = lsposed_add_on(cx, sheet(cx, fitted(t, bottom), t.pal.bg));
+    }
+    let m = &t.m;
+    let kb_h = widgets::keyboard_height(t).ceil() as u32;
+    let mut keys_canvas = Canvas::new(m.w, kb_h);
+    let keys = widgets::keyboard(&mut keys_canvas, t, f, s.lang, 0.0, s.layer, &s.keys_held(), l.pick(texts::common::DONE));
+    let dock = Dock { canvas: keys_canvas, hits: keys.into_iter().map(|(rect, cap)| Hit { rect, action: Action::Type(cap) }).collect() };
+    Frame {
+        dock: Some(dock),
+        caret: Some(caret),
+        fields: vec![(Action::Caret, text)],
+        ..Frame::new(t, fit(c, t, bottom), out, l.pick(texts::lsposed::ADD_APP), t.m.content_top)
+    }
+}
+
+/// The add page drawn on `c`, which is given back with what the page
+/// answers to, where its content ends, and the field's cursor and text.
+#[allow(clippy::type_complexity)]
+fn lsposed_add_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32, widgets::Caret, widgets::TextBox) {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let m = &t.m;
+    let mut out = Vec::new();
+    let Some(scope) = &s.lsposed_scope else { unreachable!("the page adding an app is for an LSPosed module") };
+    let top = t.m.content_top;
+    let w = m.w as f32 - m.margin * 2.0;
+    let field = widgets::search_field(&mut c, t, f, m.margin, w, top + m.search_h / 2.0, &scope.query, l.pick(texts::lsposed::ADD_HINT));
+    out.push(Hit { rect: field.text.rect, action: Action::Caret });
+    if let Some(rect) = field.clear {
+        out.push(Hit { rect, action: Action::ClearLsposedQuery });
+    }
+    let top = field.field.y + field.field.h + m.dp(12.0);
+    let bottom = if scope.loading {
+        widgets::footnote(&mut c, t, f, top, l.pick(texts::lsposed::READING_APPS))
+    } else if let Some(why) = &scope.failed {
+        widgets::footnote(&mut c, t, f, top, why)
+    } else if scope.query.as_str().trim().is_empty() {
+        widgets::footnote(&mut c, t, f, top, l.pick(texts::lsposed::ADD_HINT))
+    } else {
+        let matches = s.lsposed_matches();
+        if matches.is_empty() {
+            widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::lsposed::ADD_NONE)).trail(Trail::None)]).bottom
+        } else if let Some(apps) = s.lsposed_apps.as_deref() {
+            let names: Vec<String> = matches.iter().map(|&i| lsposed_app_name(l, &apps[i])).collect();
+            let subs: Vec<String> =
+                matches.iter().map(|&i| lsposed_app_sub(l, &apps[i].package, scope.recommended.contains(&apps[i].package))).collect();
+            let rows: Vec<Row> = matches
+                .iter()
+                .zip(names.iter().zip(&subs))
+                .map(|(&i, (name, sub))| {
+                    let app = &apps[i];
+                    Row::new(name).subtitle(sub).trail(Trail::Check(scope.scoped.contains(&app.package)))
+                })
+                .collect();
+            let list = widgets::list(&mut c, t, f, top, &rows);
+            out.extend(hits(&list.rows, &matches.iter().map(|&i| Action::LsposedApp(i)).collect::<Vec<_>>()));
+            list.bottom
+        } else {
+            top
+        }
+    };
+    (c, out, bottom, field.caret, field.text)
 }
 
 /// What a module's card says under its name, in the monospaced face: its

@@ -33,7 +33,7 @@ use skyward_net::release::{Release, Unanswered};
 use skyward_net::saved::{Saved, SavedNetworks, SSID_MAX};
 use skyward_net::supplicant::Security;
 use skyward_net::wlan::{Joined, Network, Power, Stage as Joining, Traffic, Wlan};
-use skyward_root::lsposed::{LspModule, Lsposed};
+use skyward_root::lsposed::{InstalledApp, LspModule, Lsposed};
 use skyward_root::{Module, Store};
 use skyward_systems::{Other, Overview, Who};
 use skyward_vab::{BootSlots, Hold, Slot, SnapshotState, Standing};
@@ -87,6 +87,7 @@ pub use entry::*;
 pub use filesystem::*;
 pub use frame::*;
 pub use install::*;
+pub use lsposed::*;
 pub use manager::*;
 pub use modules::*;
 pub use mount::*;
@@ -167,6 +168,11 @@ pub enum Screen {
     /// The modules LSPosed serves: the apps it hooks and whether it serves
     /// each.
     Lsposed,
+    /// The apps one LSPosed module is scoped to, and a switch for each.
+    LsposedScope,
+    /// Finding an app to add to a module's scope, typed on the screen's own
+    /// keyboard.
+    LsposedAdd,
     /// Giving the data partition's files the SELinux labels the installed
     /// system's rules give them: what it does and a swipe to start, then
     /// how far it has come and how it ended.
@@ -347,6 +353,20 @@ pub enum Action {
     /// Serve the LSPosed module at this place in the list, or leave it out
     /// of the next start.
     LsposedServed(usize),
+    /// Manage the apps the LSPosed module at this place in the list is
+    /// scoped to.
+    LsposedScope(usize),
+    /// Open the page that finds an app to add to the scope of the module
+    /// the scope page is for.
+    LsposedAdd,
+    /// Scope the module the scope page is for to the app at this place in
+    /// the installed list, or take the app out of its scope.
+    LsposedApp(usize),
+    /// Scope the module the scope page is for to every app it asks for
+    /// that is installed and not in its scope yet.
+    LsposedUseRecommended,
+    /// Empty what is typed to find an app to add to a scope.
+    ClearLsposedQuery,
     /// Choose a zip in `place`, internal storage or the virtual SD card, to
     /// install as a module.
     ModuleFile(Place),
@@ -889,6 +909,17 @@ pub enum Effect {
     /// Leave every LSPosed module out of the next start, telling how it went
     /// as [`Effect::SetLsposedServed`] does.
     DisableLsposed,
+    /// Read the apps installed on the phone and the scope of the LSPosed
+    /// module `module`, telling them with [`App::lsposed_scope_read`] or
+    /// [`App::lsposed_scope_failed`].
+    ReadLsposedScope { module: String },
+    /// Scope the LSPosed module `module` to the app `app`, or take it out of
+    /// its scope, telling a failure with [`App::lsposed_scope_denied`].
+    SetLsposedScoped { module: String, app: String, scoped: bool },
+    /// Scope the LSPosed module `module` to the apps `apps`, or take them
+    /// out of its scope, telling a failure with
+    /// [`App::lsposed_scope_bulk_denied`].
+    SetLsposedScopedMany { module: String, apps: Vec<String>, scoped: bool },
     /// Take the screen lock that was kept away: it opened nothing, and the
     /// page asks for it again.
     ForgetSecret,
