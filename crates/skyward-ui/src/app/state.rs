@@ -184,6 +184,13 @@ pub struct State {
     /// to install is chosen in, its path from the top of the card.
     pub virtual_sd: bool,
     pub card: Folder,
+    /// The SMB server to mount, and what is typed for it.
+    pub smb: SmbForm,
+    /// How mounting the SMB server stands.
+    pub smb_status: SmbStatus,
+    /// The folder of the SMB share a file to install is chosen in, its path
+    /// from the top of the share.
+    pub smb_folder: Folder,
     /// Free bytes on the virtual SD card, as the phone's own storage counts
     /// them, while the card is mounted.
     pub virtual_sd_free: Option<u64>,
@@ -382,6 +389,9 @@ impl Default for State {
             drive: Folder::new(""),
             virtual_sd: false,
             card: Folder::new(""),
+            smb: SmbForm::default(),
+            smb_status: SmbStatus::Off,
+            smb_folder: Folder::new(""),
             virtual_sd_free: None,
             file: None,
             fastboot: Fastboot { running: false, link: UsbLink::Unplugged },
@@ -528,6 +538,7 @@ impl State {
             Screen::Choose(Place::Storage) => &self.storage,
             Screen::Choose(Place::UsbDrive) => &self.drive,
             Screen::Choose(Place::VirtualSd) => &self.card,
+            Screen::Choose(Place::Smb) => &self.smb_folder,
             other => unreachable!("{other:?} lists no folder"),
         }
     }
@@ -538,18 +549,20 @@ impl State {
             Screen::Choose(Place::Storage) => &mut self.storage,
             Screen::Choose(Place::UsbDrive) => &mut self.drive,
             Screen::Choose(Place::VirtualSd) => &mut self.card,
+            Screen::Choose(Place::Smb) => &mut self.smb_folder,
             other => unreachable!("{other:?} lists no folder"),
         }
     }
 
     /// Whether the files of `place` can be read: internal storage once it
     /// is open, a USB drive once the runtime shows it, the virtual SD card
-    /// once the runtime has it mounted.
+    /// once the runtime has it mounted, an SMB share once it is mounted.
     pub fn place_open(&self, place: Place) -> bool {
         match place {
             Place::Storage => self.data.storage_open(),
             Place::UsbDrive => self.usb_drive == Some(UsbDrive::Shown),
             Place::VirtualSd => self.virtual_sd,
+            Place::Smb => self.smb_mounted().is_some(),
         }
     }
 

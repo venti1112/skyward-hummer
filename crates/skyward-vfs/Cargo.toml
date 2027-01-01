@@ -1,0 +1,13 @@
+[package]
+name = "skyward-vfs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The SMB2/3 protocol is implemented by this pure-Rust client; the VFS
+# layer only adapts its API to the protocol-agnostic filesystem trait.
+smb = { version = "0.13.0", default-features = false, features = ["multi_threaded", "sign", "encrypt", "compress", "netbios-transport"] }

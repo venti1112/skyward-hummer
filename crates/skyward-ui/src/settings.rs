@@ -20,6 +20,7 @@ const PARTS: [&str; 5] = ["boot", "system", "data", "media", "modem"];
 const STORAGE: &str = "storage";
 const USB_DRIVE: &str = "usb_drive";
 const VIRTUAL_SD: &str = "virtual_sd";
+const SMB: &str = "smb";
 /// The logs the page that exports them offers, and where they go, by name,
 /// in the order of the page.
 const LOGS: [&str; 4] = ["recovery", "kernel", "system", "last_start"];
@@ -65,6 +66,18 @@ pub struct Settings {
     pub install: Install,
     pub backup: Backup,
     pub logs: Logs,
+    pub smb: Smb,
+}
+
+/// The SMB server the page remembers, password and all: the settings file
+/// is root's alone to read.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Smb {
+    pub server: String,
+    pub share: String,
+    pub username: String,
+    pub password: String,
 }
 
 /// The install page's options.
@@ -158,12 +171,19 @@ impl Settings {
                     Place::Storage => STORAGE,
                     Place::UsbDrive => USB_DRIVE,
                     Place::VirtualSd => VIRTUAL_SD,
+                    Place::Smb => SMB,
                 }
                 .to_string(),
                 compress: state.compress,
                 verify: state.verify,
             },
             logs: Logs { skipped: names(&state.logs.map(|on| !on), &LOGS), to: LOG_PLACES[state.logs_to].to_string() },
+            smb: Smb {
+                server: state.smb.server.to_string(),
+                share: state.smb.share.to_string(),
+                username: state.smb.username.to_string(),
+                password: state.smb.password.to_string(),
+            },
         }
     }
 
@@ -224,6 +244,7 @@ impl Settings {
             STORAGE => state.backup_to = Place::Storage,
             USB_DRIVE => state.backup_to = Place::UsbDrive,
             VIRTUAL_SD => state.backup_to = Place::VirtualSd,
+            SMB => state.backup_to = Place::Smb,
             _ => {}
         }
         state.compress = self.backup.compress;
@@ -232,6 +253,10 @@ impl Settings {
         if let Some(at) = LOG_PLACES.iter().position(|place| *place == self.logs.to) {
             state.logs_to = at;
         }
+        state.smb.server = self.smb.server.as_str().into();
+        state.smb.share = self.smb.share.as_str().into();
+        state.smb.username = self.smb.username.as_str().into();
+        state.smb.password = self.smb.password.as_str().into();
     }
 }
 
@@ -341,7 +366,7 @@ impl<T: Clone + PartialEq> Keeper<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{listed, slider_place};
+    use crate::app::{SmbForm, listed, slider_place};
 
     /// Where a zone is in [`TIME_ZONES`], by its name in the tz database.
     fn zone(tz: &str) -> usize {
@@ -358,6 +383,26 @@ mod tests {
         let mut back = State::default();
         kept.apply(&mut back);
         assert_eq!(back.backup_to, Place::VirtualSd);
+    }
+
+    #[test]
+    fn the_smb_server_is_kept_with_its_password_and_backup_place() {
+        let state = State {
+            backup_to: Place::Smb,
+            smb: SmbForm { server: "nas.local".into(), share: "backup".into(), username: "u".into(), password: "secret".into(), show_password: true },
+            ..State::default()
+        };
+        let text = Settings::of(&state).text();
+        let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(json["backup"]["to"], "smb");
+        assert_eq!(json["smb"]["password"], "secret");
+        let kept = Settings::read(&text).unwrap();
+        let mut back = State::default();
+        kept.apply(&mut back);
+        assert_eq!(back.backup_to, Place::Smb);
+        assert_eq!((back.smb.server.to_string(), back.smb.share.to_string()), ("nas.local".into(), "backup".into()));
+        assert_eq!((back.smb.username.to_string(), back.smb.password.to_string()), ("u".into(), "secret".into()));
+        assert!(!back.smb.show_password, "the password is hidden again when the recovery starts");
     }
 
     #[test]

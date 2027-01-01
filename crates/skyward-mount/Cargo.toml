@@ -1,0 +1,15 @@
+[package]
+name = "skyward-mount"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# A pure-Rust FUSE implementation: mounting needs no libfuse or helper
+# binary, which a recovery ramdisk does not carry.
+fuser = "0.23.0"
+libc = { workspace = true }
+skyward-vfs = { path = "../skyward-vfs" }

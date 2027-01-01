@@ -944,7 +944,7 @@ pub fn failure(l: Lang, f: &Failure, source: Source) -> (String, Option<String>)
                 (Trouble::Older, _) => failed::OLDER,
                 (Trouble::NoSpace, _) => failed::NO_SPACE,
                 (Trouble::Transfer, Source::Computer | Source::Rescue) => failed::TRANSFER_CABLE,
-                (Trouble::Transfer, Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. }) => failed::TRANSFER,
+                (Trouble::Transfer, Source::File(Place::Storage | Place::VirtualSd | Place::Smb) | Source::Opened { drive: false } | Source::Asked { .. }) => failed::TRANSFER,
                 (Trouble::Transfer, Source::File(Place::UsbDrive) | Source::Opened { drive: true }) => failed::TRANSFER_DRIVE,
                 (Trouble::Write, _) => failed::WRITE,
                 (Trouble::Verify, _) => failed::VERIFY,

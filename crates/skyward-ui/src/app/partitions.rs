@@ -89,6 +89,7 @@ impl App {
             (Place::UsbDrive, Some(UsbDrive::Unreadable(_))) => USB_DRIVE_UNREADABLE,
             (Place::UsbDrive, _) => USB_DRIVE_WANTED,
             (Place::VirtualSd, _) => texts::place::VIRTUAL_SD_MISSING,
+            (Place::Smb, _) => texts::smb::NOT_MOUNTED,
         })
     }
 

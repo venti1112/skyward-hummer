@@ -831,6 +831,8 @@ mod tests {
             Screen::Backup,
             Screen::Restore,
             Screen::Advanced,
+            Screen::Smb,
+            Screen::SmbField(crate::app::SmbField::Server),
             Screen::Files,
             Screen::Terminal,
             Screen::Modules,

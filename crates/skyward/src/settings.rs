@@ -77,9 +77,10 @@ fn read_networks_file() -> Result<Kept<SavedNetworks>> {
 }
 
 /// Write `settings` whole: into a file beside theirs, flushed, then moved
-/// over it, with /metadata writable only meanwhile.
+/// over it, with /metadata writable only meanwhile. The SMB password is
+/// kept in it, so it is root's alone to read.
 pub fn write(settings: &Settings) -> Result<()> {
-    write_whole(FILE, &settings.text(), None)
+    write_whole(FILE, &settings.text(), Some(0o600))
 }
 
 /// Write `networks` whole, as the settings are written, into a file no one

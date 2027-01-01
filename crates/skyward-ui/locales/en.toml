@@ -706,6 +706,7 @@ mount = "Mount"
 wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
 filesystems = "Filesystems"
+smb = "SMB"
 
 [home]
 # Under the word that the second system did not start.
@@ -887,6 +888,7 @@ from_files = "Install from File manager"
 system_update = "Install a system update"
 security_update = "Install a security update"
 rescue = "Rescue mode"
+from_smb = "Install from SMB server"
 
 # What a place is called at the top of its folders.
 [place]
@@ -896,6 +898,7 @@ virtual_sd = "Virtual SD card"
 virtual_sd_note = "Both systems read and write it"
 virtual_sd_choose = "Choose a package or image in the virtual SD card"
 virtual_sd_missing = "The virtual SD card isn't mounted"
+smb = "SMB server"
 
 # The page that installs a package, step by step.
 [installing]
@@ -1164,6 +1167,7 @@ skyward_update = "update upgrade release github"
 specs = "specs"
 license = "license agpl"
 fonts = "font misans kirkmono"
+smb = "smb cifs samba share network storage server"
 
 # The backup page: what to take, where it goes, and how.
 [backup]
@@ -1274,6 +1278,7 @@ restore_keep_power = "Don't power off until the restore is done."
 restore_keep_usb_drive = "Keep the USB drive in and don't power off until the restore is done."
 nothing_until_verified = "Nothing is written until the backup is verified."
 users_gone = "The users these folders belonged to no longer exist, so what they hold wasn't restored: {folders}"
+saved_to_smb = "Saved to Skyward/backups/{name} on the SMB server"
 
 # The partitions whose filesystems can be repaired or changed, and the
 # page of one.
@@ -1870,6 +1875,7 @@ unpacking = "Unpacking the module"
 installing = "Installing the module"
 installed = "Module installed"
 failed = "The module couldn't be installed"
+choose_on_smb = "Choose a module on the SMB server"
 [root_modules.count]
 one = "{n} module"
 other = "{n} modules"
@@ -1903,3 +1909,33 @@ imported_into = "Written into the {name} partition"
 export_stopped = "Stopped, with no image saved."
 keep_power = "Do not turn the phone off until it has finished."
 too_big = "The image takes {image}, more than the {partition} the partition holds."
+
+[smb]
+status = "Status"
+server = "Server"
+share = "Share"
+username = "Username"
+password = "Password"
+server_hint = "Host name or IP address, with an optional :port"
+share_hint = "The share's name on the server"
+username_hint = "Leave empty for a guest connection"
+password_hint = "Leave empty if the share needs no password"
+unset = "Not set"
+guest = "Guest"
+no_password = "None"
+set = "Set"
+mount = "Mount"
+mounting = "Connecting…"
+unmount = "Unmount"
+unmounting = "Unmounting…"
+failed = "Could not mount"
+off_note = "Mount an SMB share to use it for installs, backups and partition images."
+mounting_note = "Connecting to the SMB server…"
+unmounting_note = "Unmounting the SMB share…"
+mount_note = "Mounted at /mnt/smb. It is offered as a place for installs, backups and partition images."
+not_mounted = "SMB is not mounted"
+not_mounted_note = "Mount an SMB server under Advanced → SMB first."
+wlan_first = "Join a WLAN network first"
+enter_server = "Enter the SMB server's address"
+enter_share = "Enter the share name"
+busy = "SMB is in use; wait for the work under way to finish"

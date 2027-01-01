@@ -54,6 +54,8 @@ pub enum Switch {
     Wlan,
     /// Show the password typed rather than a dot for each character.
     ShowPassword,
+    /// Show the SMB password typed rather than a dot for each character.
+    ShowSmbPassword,
     /// Keep the time zone the installed system is set to.
     SystemTimeZone,
     /// Leave the backups in internal storage when it is wiped.

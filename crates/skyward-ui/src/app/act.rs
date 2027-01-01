@@ -104,6 +104,7 @@ impl App {
                     Switch::ShowPassword => &mut self.state.show_password,
                     Switch::KeepBackups => &mut self.state.keep_backups,
                     Switch::KeepSystems => &mut self.state.keep_systems,
+                    Switch::ShowSmbPassword => &mut self.state.smb.show_password,
                     Switch::Wlan | Switch::SystemTimeZone => unreachable!("the switch is turned above"),
                 };
                 *on = !*on;
@@ -219,6 +220,53 @@ impl App {
                 job.stopping = true;
                 self.refresh();
                 return vec![Effect::StopPartition];
+            }
+            Action::SmbEdit(field) => {
+                if self.state.smb_busy() {
+                    return Vec::new();
+                }
+                if field == SmbField::Password {
+                    self.state.smb.show_password = false;
+                }
+                self.state.layer = Layer::Letters;
+                self.open(Screen::SmbField(field));
+            }
+            Action::SmbMount => {
+                if self.state.smb_busy() {
+                    return Vec::new();
+                }
+                if self.state.smb.server.to_string().trim().is_empty() {
+                    self.say(l.pick(texts::smb::ENTER_SERVER), now);
+                    return Vec::new();
+                }
+                if self.state.smb.share.to_string().trim().is_empty() {
+                    self.say(l.pick(texts::smb::ENTER_SHARE), now);
+                    return Vec::new();
+                }
+                if !self.state.online() {
+                    if self.state.wlan.is_some() {
+                        self.open(Screen::Wlan);
+                        return self.arrive_at(Screen::Wlan);
+                    }
+                    self.say(l.pick(texts::smb::WLAN_FIRST), now);
+                    return Vec::new();
+                }
+                let Some(config) = self.state.smb_config() else { return Vec::new() };
+                self.state.smb_status = SmbStatus::Mounting;
+                self.refresh();
+                return vec![Effect::MountSmb { config }];
+            }
+            Action::SmbUnmount => {
+                if !matches!(self.state.smb_status, SmbStatus::Mounted { .. }) || self.state.smb_busy() {
+                    return Vec::new();
+                }
+                if self.smb_in_use() {
+                    self.say(l.pick(texts::smb::BUSY), now);
+                    return Vec::new();
+                }
+                self.state.smb_status = SmbStatus::Unmounting;
+                self.refresh();
+                return vec![Effect::UnmountSmb];
             }
             Action::ModuleScript => {
                 if let Some(job) = self.state.module_job.as_mut().filter(|job| job.stage == ModuleStage::Ready) {
@@ -831,6 +879,12 @@ impl App {
                     Field::Password => &mut self.state.password,
                 }
             }
+            Screen::SmbField(field) => match field {
+                SmbField::Server => &mut self.state.smb.server,
+                SmbField::Share => &mut self.state.smb.share,
+                SmbField::Username => &mut self.state.smb.username,
+                SmbField::Password => &mut self.state.smb.password,
+            },
             Screen::BackupName => {
                 let naming = self.state.naming.as_mut().expect("the page names a backup");
                 match naming.field {
@@ -928,6 +982,7 @@ impl App {
                     }
                 }
                 Screen::BackupName => return self.backup_name_typed(now),
+                Screen::SmbField(_) => return self.back(now),
                 // A password the network's protection cannot take is turned
                 // down here; one it can goes, and the WLAN page shows how
                 // joining goes.
@@ -1036,6 +1091,7 @@ impl App {
                         (Place::UsbDrive, Some(UsbDrive::Unreadable(_))) => USB_DRIVE_UNREADABLE,
                         (Place::UsbDrive, _) => USB_DRIVE_WANTED,
                         (Place::VirtualSd, _) => texts::place::VIRTUAL_SD_MISSING,
+                        (Place::Smb, _) => texts::smb::NOT_MOUNTED,
                     })
                 };
                 let (name, note) = (s.backup_name.clone(), s.backup_note.clone());

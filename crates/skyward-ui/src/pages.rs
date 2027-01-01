@@ -2,8 +2,10 @@ use crate::app::{
     Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
     Menu, Missing, ModuleStage, Part, PartitionEnd, PartitionWork, Pick, Place, Region, Rows,
-    Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wanted, Wipe,
-    ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, TARGETS, TIME_ZONES, UTC, WIPES, installs, listed, slider_place, starting,
+    Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, SmbField, SmbStatus, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink,
+    Wanted, Wipe,
+    ADDABLE, BACKUP_PARTS, DATA_PART, DATA_PARTITION, DOWNLOADS, FASTBOOT_CHOICES, LOGS, MEDIA_PART, SCREEN_OFF, SMB_MOUNT, TARGETS, TIME_ZONES, UTC, WIPES, installs,
+    listed, slider_place, starting,
 };
 use crate::canvas::Canvas;
 use crate::color::Rgba;
@@ -13,6 +15,7 @@ use crate::fmt::{self, Verb};
 use crate::font::Fonts;
 use crate::geom::Rect;
 use crate::lang::{same, Lang, Text};
+use crate::line::Line;
 use crate::search;
 use crate::term::{self, Term};
 use crate::texts;
@@ -100,6 +103,8 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Partitions => partitions(cx),
         Screen::Partition => partition(cx),
         Screen::PartitionJob => partition_job(cx),
+        Screen::Smb => smb(cx),
+        Screen::SmbField(field) => smb_field(cx, field),
         Screen::Language => language(cx),
         Screen::TimeZone => time_zone(cx),
         Screen::TimeZones(region) => time_zones(cx, region),
@@ -975,6 +980,11 @@ pub fn install(cx: &Ctx) -> Frame {
         rows.push(Row::new(install_title(l, Source::File(Place::VirtualSd))).icon(BLUE, Icon::Mount).subtitle(shared));
         sources.push(Action::Open(Screen::Choose(Place::VirtualSd)));
     }
+    let smb = smb_place_sub(cx.state);
+    if cx.state.place_open(Place::Smb) {
+        rows.push(Row::new(install_title(l, Source::File(Place::Smb))).icon(BLUE, Icon::Globe).subtitle(&smb));
+        sources.push(Action::Open(Screen::Choose(Place::Smb)));
+    }
     rows.push(Row::new(install_title(l, Source::File(Place::UsbDrive))).icon(PURPLE, Icon::UsbDrive).subtitle(l.pick(usb)));
     sources.push(Action::Open(Screen::Choose(Place::UsbDrive)));
     let sideload = l.pick(texts::install::SIDELOAD);
@@ -1029,6 +1039,7 @@ fn install_title(l: Lang, source: Source) -> &'static str {
         Source::File(Place::Storage) => title::FROM_STORAGE,
         Source::File(Place::UsbDrive) => title::FROM_USB_DRIVE,
         Source::File(Place::VirtualSd) => title::FROM_VIRTUAL_SD,
+        Source::File(Place::Smb) => title::FROM_SMB,
         Source::Opened { .. } => title::FROM_FILES,
         Source::Asked { security: false } => title::SYSTEM_UPDATE,
         Source::Asked { security: true } => title::SECURITY_UPDATE,
@@ -1042,7 +1053,17 @@ fn place_name(l: Lang, place: Place) -> &'static str {
         Place::Storage => texts::place::STORAGE,
         Place::UsbDrive => texts::place::USB_DRIVE,
         Place::VirtualSd => texts::place::VIRTUAL_SD,
+        Place::Smb => texts::place::SMB,
     })
+}
+
+/// What the SMB place's row says under its name: the server and share
+/// mounted, or why there is none.
+fn smb_place_sub(s: &State) -> String {
+    match s.smb_mounted() {
+        Some((server, share)) => format!("{server} / {share}"),
+        None => s.lang.pick(texts::smb::NOT_MOUNTED).to_string(),
+    }
 }
 
 /// A one-line card on how things stand.
@@ -1241,7 +1262,7 @@ fn installing_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, Option<Rows>, f3
             let note = l.pick(match s.source {
                 Source::Computer => texts::installing::CANCEL_ENDS_SIDELOAD,
                 Source::Rescue => texts::installing::CANCEL_LEAVES_RESCUE,
-                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::CANCEL,
+                Source::File(Place::Storage | Place::VirtualSd | Place::Smb) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::CANCEL,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::installing::CANCEL_KEEP_USB_DRIVE,
             });
             widgets::footnote(&mut c, t, f, y, note)
@@ -1251,7 +1272,7 @@ fn installing_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, Option<Rows>, f3
             let y = widgets::list(&mut c, t, f, top, &[standing(l.pick(texts::installing::READING_FILE), GREEN, Icon::Install, &detail)]).bottom;
             match s.source {
                 Source::Computer | Source::Rescue => widgets::footnote(&mut c, t, f, y, l.pick(texts::installing::KEEP_CABLE)),
-                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => y,
+                Source::File(Place::Storage | Place::VirtualSd | Place::Smb) | Source::Opened { drive: false } | Source::Asked { .. } => y,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => widgets::footnote(&mut c, t, f, y, l.pick(texts::installing::KEEP_USB_DRIVE)),
             }
         }
@@ -1392,7 +1413,7 @@ fn installing_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, Option<Rows>, f3
             let y = widgets::progress_card(&mut c, t, f, top, &texts::flash::flashing(l, partition), &detail, done);
             let keep = l.pick(match s.source {
                 Source::Computer | Source::Rescue => texts::flash::KEEP_CABLE,
-                Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::flash::KEEP_POWER,
+                Source::File(Place::Storage | Place::VirtualSd | Place::Smb) | Source::Opened { drive: false } | Source::Asked { .. } => texts::flash::KEEP_POWER,
                 Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::flash::KEEP_USB_DRIVE,
             });
             widgets::footnote(&mut c, t, f, y, keep)
@@ -1480,7 +1501,7 @@ fn asked_package(c: &mut Canvas, cx: &Ctx, y: f32) -> f32 {
 fn until_installed(l: Lang, source: Source) -> &'static str {
     l.pick(match source {
         Source::Computer | Source::Rescue => texts::installing::UNTIL_KEEP_CABLE,
-        Source::File(Place::Storage | Place::VirtualSd) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::UNTIL_KEEP_POWER,
+        Source::File(Place::Storage | Place::VirtualSd | Place::Smb) | Source::Opened { drive: false } | Source::Asked { .. } => texts::installing::UNTIL_KEEP_POWER,
         Source::File(Place::UsbDrive) | Source::Opened { drive: true } => texts::installing::UNTIL_KEEP_USB_DRIVE,
     })
 }
@@ -1977,6 +1998,11 @@ pub fn backup(cx: &Ctx) -> Frame {
         place_rows.push(Row::new(place_name(l, Place::VirtualSd)).subtitle(&card).trail(Trail::Check(s.backup_to == Place::VirtualSd)));
         place_actions.push(Action::BackupTo(Place::VirtualSd));
     }
+    let smb = smb_place_sub(s);
+    if s.place_open(Place::Smb) {
+        place_rows.push(Row::new(place_name(l, Place::Smb)).subtitle(&smb).trail(Trail::Check(s.backup_to == Place::Smb)));
+        place_actions.push(Action::BackupTo(Place::Smb));
+    }
     place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.backup_to == Place::UsbDrive)));
     place_actions.push(Action::BackupTo(Place::UsbDrive));
     let places = widgets::list(&mut c, t, f, y, &place_rows);
@@ -2334,6 +2360,7 @@ pub fn backup_job(cx: &Ctx) -> Frame {
                         Place::Storage => said::saved_to_storage(l, name),
                         Place::UsbDrive => said::saved_to_usb_drive(l, name),
                         Place::VirtualSd => said::saved_to_virtual_sd(l, name),
+                        Place::Smb => said::saved_to_smb(l, name),
                     };
                     (l.pick(said::BACKUP_COMPLETE), GREEN, saved)
                 }
@@ -2352,9 +2379,9 @@ pub fn backup_job(cx: &Ctx) -> Frame {
     match &job.outcome {
         None => {
             let note = match (job.restore, job.at, job.place) {
-                (false, _, Place::Storage | Place::VirtualSd) => said::BACKUP_KEEP_POWER,
+                (false, _, Place::Storage | Place::VirtualSd | Place::Smb) => said::BACKUP_KEEP_POWER,
                 (false, _, Place::UsbDrive) => said::BACKUP_KEEP_USB_DRIVE,
-                (true, Some(a), Place::Storage | Place::VirtualSd) if !a.checking => said::RESTORE_KEEP_POWER,
+                (true, Some(a), Place::Storage | Place::VirtualSd | Place::Smb) if !a.checking => said::RESTORE_KEEP_POWER,
                 (true, Some(a), Place::UsbDrive) if !a.checking => said::RESTORE_KEEP_USB_DRIVE,
                 (true, _, _) => said::NOTHING_UNTIL_VERIFIED,
             };
@@ -2423,6 +2450,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::page::RELABEL)).icon(PURPLE, Icon::Shield),
         Row::new(l.pick(texts::page::FILESYSTEMS)).icon(RED, Icon::Mount),
         Row::new(l.pick(texts::page::PARTITIONS)).icon(SLATE, Icon::Layers),
+        Row::new(l.pick(texts::page::SMB)).icon(BLUE, Icon::Globe),
         Row::new(l.pick(texts::page::LOGS)).icon(ORANGE, Icon::Log),
         Row::new(l.pick(texts::page::UPDATE)).icon(GREEN, Icon::Layers).trail(Trail::Value(update_value(cx))),
     ]);
@@ -2432,6 +2460,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Action::Open(Screen::Relabel),
         Action::Open(Screen::Filesystems),
         Action::Open(Screen::Partitions),
+        Action::Open(Screen::Smb),
         Action::Open(Screen::Logs),
         Action::Open(Screen::Update),
     ]);
@@ -2711,6 +2740,13 @@ pub fn partition(cx: &Ctx) -> Frame {
                 );
                 place_actions.push(Action::PartitionExportTo(Place::VirtualSd));
             }
+            let smb = smb_place_sub(s);
+            if s.place_open(Place::Smb) {
+                place_rows.push(
+                    Row::new(place_name(l, Place::Smb)).subtitle(&smb).trail(Trail::Check(s.partition_export_to == Place::Smb)),
+                );
+                place_actions.push(Action::PartitionExportTo(Place::Smb));
+            }
             place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb).trail(Trail::Check(s.partition_export_to == Place::UsbDrive)));
             place_actions.push(Action::PartitionExportTo(Place::UsbDrive));
             let places = widgets::list(&mut c, t, f, y, &place_rows);
@@ -2738,6 +2774,11 @@ pub fn partition(cx: &Ctx) -> Frame {
             if s.place_open(Place::VirtualSd) {
                 place_rows.push(Row::new(place_name(l, Place::VirtualSd)).subtitle(&card));
                 place_actions.push(Action::PartitionImport(Place::VirtualSd));
+            }
+            let smb = smb_place_sub(s);
+            if s.place_open(Place::Smb) {
+                place_rows.push(Row::new(place_name(l, Place::Smb)).subtitle(&smb));
+                place_actions.push(Action::PartitionImport(Place::Smb));
             }
             place_rows.push(Row::new(place_name(l, Place::UsbDrive)).subtitle(usb));
             place_actions.push(Action::PartitionImport(Place::UsbDrive));
@@ -2811,6 +2852,119 @@ pub fn partition_job(cx: &Ctx) -> Frame {
     }
     let title = l.pick(if exporting { texts::partitions::EXPORT } else { texts::partitions::IMPORT });
     Frame { back: job.outcome.is_some(), ..Frame::new(t, fit(c, t, y), out, title, top) }
+}
+
+/// The SMB server to mount: how mounting stands, what is typed for it, and
+/// the control that mounts or unmounts it.
+pub fn smb(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let status = l.pick(texts::smb::STATUS);
+    let y = match &s.smb_status {
+        SmbStatus::Off => widgets::footnote(&mut c, t, f, top, l.pick(texts::smb::OFF_NOTE)),
+        SmbStatus::Mounting => {
+            let y = widgets::info_card(&mut c, t, f, top, &[(status, l.pick(texts::smb::MOUNTING).to_string())]);
+            widgets::footnote(&mut c, t, f, y, l.pick(texts::smb::MOUNTING_NOTE))
+        }
+        SmbStatus::Unmounting => {
+            let y = widgets::info_card(&mut c, t, f, top, &[(status, l.pick(texts::smb::UNMOUNTING).to_string())]);
+            widgets::footnote(&mut c, t, f, y, l.pick(texts::smb::UNMOUNTING_NOTE))
+        }
+        SmbStatus::Failed(why) => {
+            let y = widgets::info_card(&mut c, t, f, top, &[(status, l.pick(texts::smb::FAILED).to_string())]);
+            widgets::footnote(&mut c, t, f, y, why)
+        }
+        SmbStatus::Mounted { server, share } => {
+            let facts = [
+                (l.pick(texts::smb::SERVER), server.clone()),
+                (l.pick(texts::smb::SHARE), share.clone()),
+                (l.pick(texts::common::LOCATION), SMB_MOUNT.to_string()),
+            ];
+            let y = widgets::info_card(&mut c, t, f, top, &facts);
+            widgets::footnote(&mut c, t, f, y, l.pick(texts::smb::MOUNT_NOTE))
+        }
+    };
+    let unset = l.pick(texts::smb::UNSET);
+    let field = |line: &Line, empty: &str| {
+        let text = line.to_string();
+        if text.trim().is_empty() { empty.to_string() } else { text }
+    };
+    let server = field(&s.smb.server, unset);
+    let share = field(&s.smb.share, unset);
+    let username = field(&s.smb.username, l.pick(texts::smb::GUEST));
+    let password = if s.smb.password.to_string().is_empty() {
+        l.pick(texts::smb::NO_PASSWORD).to_string()
+    } else {
+        l.pick(texts::smb::SET).to_string()
+    };
+    let fields = [
+        Row::new(l.pick(texts::smb::SERVER)).subtitle(&server),
+        Row::new(l.pick(texts::smb::SHARE)).subtitle(&share),
+        Row::new(l.pick(texts::smb::USERNAME)).subtitle(&username),
+        Row::new(l.pick(texts::smb::PASSWORD)).subtitle(&password),
+    ];
+    let list = widgets::list(&mut c, t, f, y + t.m.card_gap, &fields);
+    out.extend(hits(
+        &list.rows,
+        &[
+            Action::SmbEdit(SmbField::Server),
+            Action::SmbEdit(SmbField::Share),
+            Action::SmbEdit(SmbField::Username),
+            Action::SmbEdit(SmbField::Password),
+        ],
+    ));
+    let y = list.bottom + t.m.card_gap;
+    let action = match &s.smb_status {
+        SmbStatus::Off | SmbStatus::Failed(_) => {
+            Some((Row::new(l.pick(texts::smb::MOUNT)).tint(t.pal.accent).trail(Trail::None), Some(Action::SmbMount)))
+        }
+        SmbStatus::Mounted { .. } => {
+            Some((Row::new(l.pick(texts::smb::UNMOUNT)).tint(t.pal.danger).trail(Trail::None), Some(Action::SmbUnmount)))
+        }
+        SmbStatus::Mounting => Some((Row::new(l.pick(texts::smb::MOUNTING)).trail(Trail::None), None)),
+        SmbStatus::Unmounting => Some((Row::new(l.pick(texts::smb::UNMOUNTING)).trail(Trail::None), None)),
+    };
+    let y = match action {
+        Some((row, action)) => {
+            let list = widgets::list(&mut c, t, f, y, &[row]);
+            if let Some(action) = action {
+                out.extend(hits(&list.rows, &[action]));
+            }
+            list.bottom
+        }
+        None => y,
+    };
+    Frame::new(t, fit(c, t, y), out, l.pick(texts::page::SMB), top)
+}
+
+/// One field of the SMB page, typed on the screen's keyboard.
+pub fn smb_field(cx: &Ctx, field: SmbField) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = page(cx);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let (title, hint, line, hidden) = match field {
+        SmbField::Server => (texts::smb::SERVER, texts::smb::SERVER_HINT, &s.smb.server, false),
+        SmbField::Share => (texts::smb::SHARE, texts::smb::SHARE_HINT, &s.smb.share, false),
+        SmbField::Username => (texts::smb::USERNAME, texts::smb::USERNAME_HINT, &s.smb.username, false),
+        SmbField::Password => (texts::smb::PASSWORD, texts::smb::PASSWORD_HINT, &s.smb.password, !s.smb.show_password),
+    };
+    let y = widgets::section_first(&mut c, t, f, top, l.pick(title));
+    let input = widgets::text_field(&mut c, t, f, y, line, hidden);
+    out.push(Hit { rect: input.text.rect, action: Action::Caret });
+    let mut y = input.bottom;
+    if field == SmbField::Password {
+        let show = widgets::list(&mut c, t, f, y + t.m.card_gap, &[
+            Row::new(l.pick(texts::wlan::SHOW_PASSWORD)).trail(Trail::Switch(s.smb.show_password)),
+        ]);
+        out.extend(hits(&show.rows, &[Action::Toggle(Switch::ShowSmbPassword)]));
+        y = show.bottom;
+    }
+    widgets::footnote(&mut c, t, f, y, l.pick(hint));
+    keyboard_hits(&mut c, t, f, s, l.pick(texts::common::DONE), &mut out);
+    Frame { caret: Some(input.caret), fields: vec![(Action::Caret, input.text)], ..Frame::new(t, c, out, l.pick(title), top) }
 }
 
 /// The root solution the installed system runs and the modules it serves,
@@ -2938,6 +3092,12 @@ fn modules_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
         let shared = l.pick(texts::root_modules::CHOOSE_IN_VIRTUAL_SD);
         install_rows.push(Row::new(install_title(l, Source::File(Place::VirtualSd))).icon(BLUE, Icon::Mount).subtitle(shared));
         install_actions.push(Action::ModuleFile(Place::VirtualSd));
+    }
+    if s.place_open(Place::Smb) {
+        install_rows.push(
+            Row::new(install_title(l, Source::File(Place::Smb))).icon(BLUE, Icon::Globe).subtitle(l.pick(texts::root_modules::CHOOSE_ON_SMB)),
+        );
+        install_actions.push(Action::ModuleFile(Place::Smb));
     }
     install_rows.push(Row::new(install_title(l, Source::File(Place::UsbDrive))).icon(PURPLE, Icon::UsbDrive).subtitle(usb));
     install_actions.push(Action::ModuleFile(Place::UsbDrive));
@@ -3724,6 +3884,9 @@ pub fn choose(cx: &Ctx, place: Place) -> Frame {
         // its page is open says so rather than showing nothing.
         (Place::VirtualSd, _) if !s.place_open(Place::VirtualSd) => {
             Some((l.pick(texts::place::VIRTUAL_SD_MISSING), l.pick(texts::place::VIRTUAL_SD_NOTE)))
+        }
+        (Place::Smb, _) if !s.place_open(Place::Smb) => {
+            Some((l.pick(texts::smb::NOT_MOUNTED), l.pick(texts::smb::NOT_MOUNTED_NOTE)))
         }
         _ => None,
     };

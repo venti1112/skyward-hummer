@@ -50,4 +50,6 @@ skyward-programs = { path = "../skyward-programs" }
 skyward-root = { path = "../skyward-root" }
 skyward-systems = { path = "../skyward-systems" }
 skyward-net = { path = "../skyward-net" }
+skyward-mount = { path = "../skyward-mount" }
+skyward-vfs = { path = "../skyward-vfs" }
 ureq = { version = "=3.5.0", default-features = false }

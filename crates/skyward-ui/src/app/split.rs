@@ -39,6 +39,8 @@ pub(super) fn sidebar_section(screen: Screen, of_restore: bool) -> Option<Screen
         | Screen::Partitions
         | Screen::Partition
         | Screen::PartitionJob
+        | Screen::Smb
+        | Screen::SmbField(_)
         | Screen::Logs => Some(Screen::Advanced),
         Screen::Settings
         | Screen::ScreenOff

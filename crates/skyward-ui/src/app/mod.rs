@@ -62,6 +62,7 @@ mod relabel;
 mod scroll;
 mod shade;
 mod skyward;
+mod smb;
 mod state;
 mod systems;
 mod split;
@@ -89,6 +90,7 @@ pub use reboot::*;
 pub use relabel::*;
 pub use shade::*;
 pub use skyward::*;
+pub use smb::*;
 pub use state::*;
 pub use systems::*;
 pub use terminal::*;
@@ -175,6 +177,11 @@ pub enum Screen {
     /// Exporting a partition or writing an image into one under way, and
     /// how it ended.
     PartitionJob,
+    /// The SMB server to mount, what is typed for it, and how mounting
+    /// stands.
+    Smb,
+    /// One field of the SMB page, typed on the screen's keyboard.
+    SmbField(SmbField),
     Language,
     /// Whether the clock keeps the installed system's time zone, and the
     /// parts of the world to choose one from.
@@ -473,6 +480,12 @@ pub enum Action {
     PartitionImport(Place),
     /// Stop exporting the partition.
     StopPartition,
+    /// Open the page a field of the SMB server is typed on.
+    SmbEdit(SmbField),
+    /// Mount the SMB server the page names.
+    SmbMount,
+    /// Unmount the SMB server mounted.
+    SmbUnmount,
     /// Stop copying, moving or deleting.
     StopJob,
     /// Join the network at this place in the list of those in range, with
@@ -721,6 +734,12 @@ pub enum Effect {
     ImportPartition { name: String, place: Place, path: String },
     /// Stop exporting the partition under way.
     StopPartition,
+    /// Mount the SMB share `config` names, telling how it went with
+    /// [`App::smb_mounted`] or [`App::smb_failed`].
+    MountSmb { config: SmbConfig },
+    /// Unmount the SMB share mounted, telling when it has gone with
+    /// [`App::smb_unmounted`].
+    UnmountSmb,
     /// Do `action` to the filesystem page's partition by its name, telling
     /// how it goes with [`App::part_work_started`], [`App::part_listed`],
     /// [`App::part_at`], [`App::part_ended`] and [`App::part_work_ended`];

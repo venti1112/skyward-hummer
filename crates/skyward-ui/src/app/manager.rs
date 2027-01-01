@@ -28,6 +28,8 @@ pub enum Place {
     /// and the recovery read and write; offered only on the phones that
     /// have its partition, while the runtime has it mounted.
     VirtualSd,
+    /// An SMB share the user mounted, shown at [`SMB_MOUNT`] while it is.
+    Smb,
 }
 
 /// The USB drive plugged in, as the runtime found it.

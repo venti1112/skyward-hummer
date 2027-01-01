@@ -3,6 +3,7 @@ use crate::decrypt::{self, Decryptor};
 use crate::filework;
 use crate::haptics::Haptics;
 use crate::relabel;
+use crate::smb;
 use crate::input::{monotonic_ms, Event, Inputs};
 use crate::merge;
 use crate::modules;
@@ -43,7 +44,7 @@ use skyward_ui::app::{
     App, Asked, BackupAt, BackupEnd, BackupEntry, BackupRefusal, ClashChoice, Data, DownloadEnd, Effect, EraseStop, FileKind, FileOp,
     FileRow, FileTask, FolderRefused, FsAction, FsRow, Have, Held, ItemEnd, ItemState, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log, LogSources,
     Missing, MountFailure, NotUnlocked, Part, PartKind, PartStop, PartitionEnd, PartitionRow, PartitionWork, Place, RenameRefused, Screen, Shot,
-    SkywardEnd, SkywardStage, Target, Touch, UsbDrive, UsbLink, Wipe, DATA_OPENING, DATA_PARTITION, DOWNLOADS, INSTALL_UNFINISHED, USB_DRIVE,
+    SkywardEnd, SkywardStage, Target, Touch, UsbDrive, UsbLink, Wipe, DATA_OPENING, DATA_PARTITION, DOWNLOADS, INSTALL_UNFINISHED, SMB_MOUNT, USB_DRIVE,
     VIRTUAL_SD,
 };
 use skyward_ui::fmt::TimeZone;
@@ -381,6 +382,7 @@ fn in_place(place: Place, path: &str) -> PathBuf {
         Place::Storage => Path::new(skyward_crypto::data::SDCARD),
         Place::UsbDrive => Path::new(USB_DRIVE),
         Place::VirtualSd => Path::new(VIRTUAL_SD),
+        Place::Smb => Path::new(SMB_MOUNT),
     };
     if path.is_empty() {
         top.to_path_buf()
@@ -573,9 +575,9 @@ fn held(m: &skyward_backup::Manifest) -> Held {
 
 /// Look for backups in the places asked, the restore page showing what is
 /// found and saying why a place could not be looked in.
-fn find_backups(app: &mut App, storage: bool, usb: bool, virtual_sd: bool, now: u64) {
+fn find_backups(app: &mut App, storage: bool, usb: bool, virtual_sd: bool, smb: bool, now: u64) {
     let mut found = Vec::new();
-    for (place, look) in [(Place::Storage, storage), (Place::UsbDrive, usb), (Place::VirtualSd, virtual_sd)] {
+    for (place, look) in [(Place::Storage, storage), (Place::UsbDrive, usb), (Place::VirtualSd, virtual_sd), (Place::Smb, smb)] {
         if look {
             match backups_at(place) {
                 Ok(mut there) => found.append(&mut there),
@@ -1478,6 +1480,8 @@ struct Pages<'a> {
     backuper: Option<backup::Worker>,
     /// Exporting a partition or writing an image into one under way.
     partitioner: Option<partition::Worker>,
+    /// The SMB share mounted, or being mounted or unmounted.
+    smb: Option<smb::Worker>,
     /// An update's merge followed: one the recovery found under way, which
     /// the kernel took up again as the snapshots were mapped, or one started
     /// on the update page.
@@ -1725,6 +1729,11 @@ impl<'a> Pages<'a> {
         if app.state.backup_to == Place::VirtualSd && !app.state.virtual_sd {
             app.state.backup_to = Place::Storage;
         }
+        // So is a backup never sent to an SMB share this start has not
+        // mounted.
+        if app.state.backup_to == Place::Smb && !app.state.place_open(Place::Smb) {
+            app.state.backup_to = Place::Storage;
+        }
         // fastbootd may write the boot partitions, which the installed system's
         // boot set goes back into first, and finds /metadata as it was; why the
         // boot set could not go back is shown, and fastboot goes on, as the way
@@ -1794,6 +1803,7 @@ impl<'a> Pages<'a> {
             module_installer: None,
             backuper: None,
             partitioner: None,
+            smb: None,
             merger: None,
             systems_worker,
             switch_asked: false,
@@ -2014,6 +2024,7 @@ impl<'a> Pages<'a> {
         self.modules_told(now)?;
         self.backup_told(now);
         self.partitions_told(now);
+        self.smb_told(now)?;
         self.merge_told(now)?;
         self.systems_told(now)?;
         self.wlan_told(now)?;
@@ -2203,6 +2214,9 @@ impl<'a> Pages<'a> {
         if let Some(p) = &self.partitioner {
             fds.push(p.fd());
         }
+        if let Some(s) = &self.smb {
+            fds.push(s.fd());
+        }
         if let Some(m) = &self.merger {
             fds.push(m.fd());
         }
@@ -2258,6 +2272,7 @@ impl<'a> Pages<'a> {
             || self.downloader.is_some()
             || self.skyward_checker.is_some()
             || self.skyward_updater.is_some()
+            || self.app.state.smb_busy()
             || systems_busy;
         let joining = self.app.state.wlan.as_ref().and_then(|w| w.joined.as_ref()).is_some_and(|j| matches!(j.stage, Joining::Joining | Joining::Addressing));
         let running = match &self.shell {
@@ -2585,6 +2600,30 @@ impl Pages<'_> {
         if backed {
             self.backuper = None;
         }
+    }
+
+    /// What the SMB thread told: mounted, failed, or unmounted.
+    fn smb_told(&mut self, now: u64) -> Result<()> {
+        let told = self.smb.as_ref().map(smb::Worker::events).unwrap_or_default();
+        let mut ended = false;
+        for event in told {
+            match event {
+                smb::Event::Mounted { server, share } => self.app.smb_mounted(server, share),
+                smb::Event::Failed(why) => {
+                    self.app.smb_failed(why, now);
+                    ended = true;
+                }
+                smb::Event::Unmounted => {
+                    let fx = self.app.smb_unmounted();
+                    ended = true;
+                    self.carry_out(fx, now)?;
+                }
+            }
+        }
+        if ended {
+            self.smb = None;
+        }
+        Ok(())
     }
 
     /// What work on a partition told.
@@ -3234,6 +3273,26 @@ impl Pages<'_> {
             Effect::ExportPartition { name, place } => self.export_partition(&name, place, now)?,
             Effect::ImportPartition { name, place, path } => self.import_partition(&name, place, &path, now)?,
             Effect::StopPartition => self.partitioner.as_ref().context("there is no work on a partition to stop")?.stop(),
+            Effect::MountSmb { config } => {
+                ensure!(self.smb.is_none(), "an SMB share is being mounted or unmounted already");
+                let config = skyward_vfs::smb::Config {
+                    server: config.server,
+                    share: config.share,
+                    username: config.username,
+                    password: config.password.0,
+                };
+                match smb::Worker::start(config) {
+                    Ok(worker) => self.smb = Some(worker),
+                    Err(e) => self.app.smb_failed(format!("{e:#}"), now),
+                }
+            }
+            Effect::UnmountSmb => {
+                if let Some(worker) = &self.smb {
+                    worker.unmount();
+                } else {
+                    self.app.smb_unmounted();
+                }
+            }
             Effect::Filesystem { name, action } => self.filesystem(&name, action, now)?,
             // The pages say themselves what cannot be read, and what the
             // solution made of what it was told.
@@ -3261,7 +3320,10 @@ impl Pages<'_> {
             Effect::StopModuleInstall => self.module_installer.as_ref().context("no module is being installed")?.stop(),
             Effect::Backup { parts, place, compress, verify, name, note } => self.back_up(parts, place, compress, verify, (name, note), now)?,
             Effect::Restore { place, name, parts } => self.restore(place, &name, parts, now)?,
-            Effect::FindBackups { storage, usb, virtual_sd } => find_backups(&mut self.app, storage, usb, virtual_sd, now),
+            Effect::FindBackups { storage, usb, virtual_sd } => {
+                let smb = self.app.state.place_open(Place::Smb);
+                find_backups(&mut self.app, storage, usb, virtual_sd, smb, now)
+            }
             Effect::DeleteBackup { place, name } => {
                 let deleted = delete_backup(place, &backups_in(place).join(&name)).map_err(|e| format!("{e:#}"));
                 return Ok(self.app.backup_deleted(deleted, now));
