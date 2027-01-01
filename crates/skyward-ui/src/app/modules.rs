@@ -274,6 +274,24 @@ mod tests {
     }
 
     #[test]
+    fn a_page_of_many_modules_is_drawn_to_its_end() {
+        let (f, i) = (fonts(), info());
+        let mut app = page(&f, &i);
+        let many: Vec<Module> = (0..40)
+            .map(|k| module(&format!("mod{k:02}"), &format!("Module {k:02}"), Some("1.0"), k % 3 == 0))
+            .collect();
+        app.set_modules(Ok(Store { modules: many, ..store() }));
+        let screen = app.theme().m.h;
+        let fr = app.frame(&f, &i);
+        assert!(fr.canvas.h > screen * 3, "40 modules take more than three screens of {screen}");
+        let ends: Vec<f32> = fr.hits.iter().map(|h| h.rect.y + h.rect.h).collect();
+        assert!(ends.iter().all(|&end| end <= fr.canvas.h as f32), "all of it is on the page: {ends:?} of {}", fr.canvas.h);
+        let actions: Vec<Action> = fr.hits.iter().map(|h| h.action).collect();
+        assert!(actions.contains(&Action::ModuleRemoved(39)), "the last module's card is there");
+        assert_eq!(actions.last(), Some(&Action::Confirm(Confirm::DisableModules)), "and the swipe under them all");
+    }
+
+    #[test]
     fn every_module_is_left_out_at_once_once_the_swipe_says_so() {
         let (f, i) = (fonts(), info());
         let mut app = page(&f, &i);

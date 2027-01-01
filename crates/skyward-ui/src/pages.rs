@@ -2600,11 +2600,24 @@ fn remade(row: &FsRow, s: &State) -> String {
 /// each row opening the page of one, and a swipe that leaves every one of
 /// them out of the next start.
 pub fn modules(cx: &Ctx) -> Frame {
+    let (t, l) = (cx.t, cx.state.lang);
+    // Three screens hold most module lists: a phone with many modules
+    // lays their cards past the end, and the page is drawn again on a
+    // canvas as tall as it came to.
+    let (mut c, mut out, mut bottom) = modules_on(cx, long_page(cx));
+    if fitted(t, bottom) > c.h {
+        (c, out, bottom) = modules_on(cx, sheet(cx, fitted(t, bottom), t.pal.bg));
+    }
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::ROOT_MODULES), t.m.content_top)
+}
+
+/// The modules page drawn on `c`, which is given back with what the page
+/// answers to and where its content ends: past the end of `c`, where `c`
+/// is too short for it.
+fn modules_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
     let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
-    let mut c = long_page(cx);
     let mut out = Vec::new();
     let top = t.m.content_top;
-    let title = l.pick(texts::page::ROOT_MODULES);
     let store = match &s.modules {
         None => {
             // Still being opened, or opened as far as it would: the page
@@ -2619,12 +2632,12 @@ pub fn modules(cx: &Ctx) -> Frame {
                 Some(why) => widgets::footnote(&mut c, t, f, list.bottom, why),
                 None => list.bottom,
             };
-            return Frame::new(t, fit(c, t, y), out, title, top);
+            return (c, out, y);
         }
         Some(Err(why)) => {
             let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::root_modules::UNREADABLE)).trail(Trail::None)]);
             let y = widgets::footnote(&mut c, t, f, list.bottom, why);
-            return Frame::new(t, fit(c, t, y), out, title, top);
+            return (c, out, y);
         }
         Some(Ok(store)) => store,
     };
@@ -2641,7 +2654,7 @@ pub fn modules(cx: &Ctx) -> Frame {
             Some(why) => widgets::footnote(&mut c, t, f, list.bottom, l.pick(why)),
             None => list.bottom,
         };
-        return Frame::new(t, fit(c, t, y), out, title, top);
+        return (c, out, y);
     }
     let installed = store.installed.as_ref().expect("a store that serves modules has a solution");
     let solution = match &installed.version {
@@ -2717,7 +2730,7 @@ pub fn modules(cx: &Ctx) -> Frame {
     let track = widgets::confirm(&mut c, t, f, install.bottom + t.m.dp(24.0), label, danger, s.confirm);
     out.push(Hit { rect: track, action: Action::Confirm(Confirm::DisableModules) });
     let y = widgets::footnote(&mut c, t, f, track.y + track.h, l.pick(texts::root_modules::DISABLE_ALL_NOTE));
-    Frame::new(t, fit(c, t, y), out, title, top)
+    (c, out, y)
 }
 
 /// What a module's card says under its name, in the monospaced face: its
