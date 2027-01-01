@@ -275,6 +275,9 @@ pub struct State {
     pub choosing: Wanted,
     /// Installing a module from a zip under way, or how that last ended.
     pub module_job: Option<ModuleJob>,
+    /// LSPosed's modules, as the runtime last read them, or why it could
+    /// not; none until it has.
+    pub lsposed: Option<Result<Lsposed, String>>,
     /// The page asked for while the data partition was closed, which opens
     /// once the partition has: the modules page, which is read from it.
     pub decrypt_after: Option<Screen>,
@@ -441,6 +444,7 @@ impl Default for State {
             modules: None,
             choosing: Wanted::Package,
             module_job: None,
+            lsposed: None,
             decrypt_after: None,
             decrypt_prompted: false,
             keep_lock: false,

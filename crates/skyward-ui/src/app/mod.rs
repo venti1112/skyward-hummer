@@ -33,6 +33,7 @@ use skyward_net::release::{Release, Unanswered};
 use skyward_net::saved::{Saved, SavedNetworks, SSID_MAX};
 use skyward_net::supplicant::Security;
 use skyward_net::wlan::{Joined, Network, Power, Stage as Joining, Traffic, Wlan};
+use skyward_root::lsposed::{LspModule, Lsposed};
 use skyward_root::{Module, Store};
 use skyward_systems::{Other, Overview, Who};
 use skyward_vab::{BootSlots, Hold, Slot, SnapshotState, Standing};
@@ -51,6 +52,7 @@ mod frame;
 mod input;
 mod install;
 mod keys;
+mod lsposed;
 mod manager;
 mod modules;
 mod mount;
@@ -162,6 +164,9 @@ pub enum Screen {
     Modules,
     /// Installing a module from a zip: what it will do, and how it goes.
     ModuleInstall,
+    /// The modules LSPosed serves: the apps it hooks and whether it serves
+    /// each.
+    Lsposed,
     /// Giving the data partition's files the SELinux labels the installed
     /// system's rules give them: what it does and a swipe to start, then
     /// how far it has come and how it ended.
@@ -301,6 +306,9 @@ pub enum Confirm {
     DisableModules,
     /// Install the module from the zip the modules page holds.
     InstallModule,
+    /// Leave every LSPosed module out of the next start, for a system one
+    /// keeps from starting at all.
+    DisableLsposed,
     /// Export the partition the page shows to an image file where it is to
     /// go.
     ExportPartition,
@@ -336,6 +344,9 @@ pub enum Action {
     /// Have the solution take the module at this place in the list away at
     /// the next start, or keep it.
     ModuleRemoved(usize),
+    /// Serve the LSPosed module at this place in the list, or leave it out
+    /// of the next start.
+    LsposedServed(usize),
     /// Choose a zip in `place`, internal storage or the virtual SD card, to
     /// install as a module.
     ModuleFile(Place),
@@ -869,6 +880,15 @@ pub enum Effect {
     InstallModule { place: Place, path: String, script: bool },
     /// Stop installing the module under way, leaving nothing of it behind.
     StopModuleInstall,
+    /// Read LSPosed's modules, telling them with [`App::set_lsposed`].
+    ReadLsposed,
+    /// Serve the LSPosed module `package`, or leave it out of the next
+    /// start, telling how it went with [`App::set_lsposed`] or
+    /// [`App::lsposed_failed`].
+    SetLsposedServed { package: String, served: bool },
+    /// Leave every LSPosed module out of the next start, telling how it went
+    /// as [`Effect::SetLsposedServed`] does.
+    DisableLsposed,
     /// Take the screen lock that was kept away: it opened nothing, and the
     /// page asks for it again.
     ForgetSecret,

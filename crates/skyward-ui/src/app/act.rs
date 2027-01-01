@@ -16,8 +16,8 @@ impl App {
                 // The modules are read from the data partition, so while it
                 // is closed the page that opens it stands in, and the
                 // modules open once it has.
-                if s == Screen::Modules && !self.state.modules_reachable() {
-                    self.state.decrypt_after = Some(Screen::Modules);
+                if matches!(s, Screen::Modules | Screen::Lsposed) && !self.state.modules_reachable() {
+                    self.state.decrypt_after = Some(s);
                     self.open(Screen::Decrypt);
                     return self.arrive_at(Screen::Decrypt);
                 }
@@ -139,6 +139,15 @@ impl App {
                 let (id, removed) = (module.id.clone(), module.removing);
                 self.refresh();
                 return vec![Effect::SetModuleRemoved { id, removed }];
+            }
+            // The switch moves at once; the runtime then tells LSPosed and
+            // reads its database again.
+            Action::LsposedServed(i) => {
+                let Some(module) = self.lsposed_mut(i) else { return Vec::new() };
+                module.enabled = !module.enabled;
+                let (package, served) = (module.package.clone(), module.enabled);
+                self.refresh();
+                return vec![Effect::SetLsposedServed { package, served }];
             }
             // A zip is chosen in internal storage or on the virtual SD card,
             // as a package is on the install page, and installed as a module
@@ -1214,6 +1223,16 @@ impl App {
                 }
                 self.refresh();
                 fx.push(Effect::DisableModules);
+            }
+            // Every LSPosed switch moves at once, and the runtime then
+            // leaves them all out and reads the database again.
+            Confirm::DisableLsposed => {
+                let Some(rows) = self.state.lsposed.as_mut().and_then(|read| read.as_mut().ok()) else { return fx };
+                for module in &mut rows.modules {
+                    module.enabled = false;
+                }
+                self.refresh();
+                fx.push(Effect::DisableLsposed);
             }
             // The zip chosen is unpacked, and the page follows it from the
             // first file on.

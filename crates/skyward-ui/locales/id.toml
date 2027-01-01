@@ -619,6 +619,7 @@ wipe = "Hapus data"
 relabel = "Perbaiki konteks SELinux"
 filesystems = "Sistem file"
 smb = "SMB"
+lsposed = "Modul LSPosed"
 
 [home]
 tap_to_see_why = "Ketuk untuk lihat sebabnya"
@@ -1012,6 +1013,7 @@ specs = "spesifikasi spek semua"
 license = "lisensi sumber terbuka"
 fonts = "huruf antarmuka tampilan"
 smb = "smb cifs samba berbagi jaringan penyimpanan server"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "Isi"
@@ -1670,6 +1672,14 @@ failed = "Modul tidak dapat dipasang"
 choose_on_smb = "Pilih modul di server SMB"
 [root_modules.count]
 other = "{n} modul"
+
+[lsposed]
+reading = "Membaca modul LSPosed…"
+unreadable = "Modul LSPosed tidak dapat dibaca"
+no_lsposed = "Tidak ada LSPosed"
+no_lsposed_note = "LSPosed menyimpan modulnya di /data/adb/lspd. Pasang LSPosed dan jalankan sekali agar modulnya muncul di sini."
+none = "Tidak ada modul LSPosed"
+scope = "Cakupan: {n}"
 
 [shade]
 title = "Pusat kontrol"

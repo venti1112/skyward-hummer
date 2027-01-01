@@ -210,6 +210,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "apk-info-axml"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2031afab8ab517b08b3112c2b00ee04ad8003af0547ff696d5acd0d568bf1f93"
+dependencies = [
+ "apk-info-xml",
+ "bitflags 2.13.2",
+ "log",
+ "thiserror",
+ "winnow 1.0.5",
+]
+
+[[package]]
+name = "apk-info-xml"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5129fabd801c036c954e540f09692aed8bb40851c0034248576f95fc5b96a7e5"
+
+[[package]]
 name = "array-init"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4137,7 +4156,9 @@ name = "skyward-root"
 version = "0.7.0-hummer.1"
 dependencies = [
  "anyhow",
+ "apk-info-axml",
  "libc",
+ "rusqlite",
  "tempfile",
  "zip 8.6.0",
 ]
@@ -4804,7 +4825,7 @@ version = "1.1.5+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
 dependencies = [
- "winnow 1.0.4",
+ "winnow 1.0.5",
 ]
 
 [[package]]
@@ -5478,9 +5499,12 @@ checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
 
 [[package]]
 name = "winnow"
-version = "1.0.4"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
+checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "wit-bindgen"

@@ -4,6 +4,7 @@ use crate::filework;
 use crate::haptics::Haptics;
 use crate::relabel;
 use crate::inspect;
+use crate::lsposed;
 use crate::smb;
 use crate::input::{monotonic_ms, Event, Inputs};
 use crate::merge;
@@ -3424,6 +3425,15 @@ impl Pages<'_> {
                 let done = modules::disable_all().map(|_| ());
                 self.modules_written(done, now);
             }
+            Effect::ReadLsposed => self.app.set_lsposed(lsposed::read()),
+            Effect::SetLsposedServed { package, served } => {
+                let done = lsposed::serve(&package, served);
+                self.lsposed_written(done, now);
+            }
+            Effect::DisableLsposed => {
+                let done = lsposed::disable_all().map(|_| ());
+                self.lsposed_written(done, now);
+            }
             // The place lists a path from its own top, and the zip is
             // opened from where that is: internal storage is the owner's
             // shared storage, which is only there once its files are open.
@@ -3817,6 +3827,19 @@ impl Pages<'_> {
                 let why = format!("{e:#}");
                 self.app.set_modules(modules::read());
                 self.app.modules_failed(&why, now);
+            }
+        }
+    }
+
+    /// Tell LSPosed what to do with a module, then read its database again:
+    /// the pages show how it stands, and say what went wrong.
+    fn lsposed_written(&mut self, done: Result<()>, now: u64) {
+        match done {
+            Ok(()) => self.app.set_lsposed(lsposed::read()),
+            Err(e) => {
+                let why = format!("{e:#}");
+                self.app.set_lsposed(lsposed::read());
+                self.app.lsposed_failed(&why, now);
             }
         }
     }

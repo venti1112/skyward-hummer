@@ -30,6 +30,7 @@ use skyward_net::saved::Saved;
 use skyward_net::supplicant::Security;
 use skyward_net::wlan::{Bands, Network, Power, Stage as Joining};
 use skyward_root::Module;
+use skyward_root::lsposed::LspModule;
 use skyward_systems::{Held, Other, Who};
 use skyward_vab::{Slot, Standing};
 use std::borrow::Cow;
@@ -98,6 +99,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::Terminal => terminal(cx),
         Screen::Modules => modules(cx),
         Screen::ModuleInstall => module_install(cx),
+        Screen::Lsposed => lsposed(cx),
         Screen::Relabel => relabel(cx),
         Screen::Filesystems => filesystems(cx),
         Screen::Filesystem => filesystem(cx),
@@ -169,6 +171,7 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
         Confirm::RemoveSystem => (confirm::REMOVE, true),
         Confirm::InstallSystem => (confirm::INSTALL, false),
         Confirm::DisableModules => (confirm::DISABLE_MODULES, false),
+        Confirm::DisableLsposed => (confirm::DISABLE_MODULES, false),
         Confirm::InstallModule => (confirm::INSTALL_MODULE, false),
         Confirm::ExportPartition => (confirm::EXPORT_PARTITION, false),
         Confirm::ImportPartition => (confirm::IMPORT_PARTITION, true),
@@ -2453,6 +2456,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Row::new(l.pick(texts::page::FILESYSTEMS)).icon(RED, Icon::Mount),
         Row::new(l.pick(texts::page::PARTITIONS)).icon(SLATE, Icon::Layers),
         Row::new(l.pick(texts::page::SMB)).icon(BLUE, Icon::Globe),
+        Row::new(l.pick(texts::page::LSPOSED)).icon(SLATE, Icon::Module),
         Row::new(l.pick(texts::page::LOGS)).icon(ORANGE, Icon::Log),
         Row::new(l.pick(texts::page::UPDATE)).icon(GREEN, Icon::Layers).trail(Trail::Value(update_value(cx))),
     ]);
@@ -2463,6 +2467,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Action::Open(Screen::Filesystems),
         Action::Open(Screen::Partitions),
         Action::Open(Screen::Smb),
+        Action::Open(Screen::Lsposed),
         Action::Open(Screen::Logs),
         Action::Open(Screen::Update),
     ]);
@@ -3060,7 +3065,7 @@ fn modules_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
             tags: &tags[i],
             id: &m.id,
             served: !m.disabled,
-            action: actions[i],
+            action: Some(actions[i]),
             undo: m.removing,
         })
         .collect();
@@ -3110,6 +3115,99 @@ fn modules_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
     out.push(Hit { rect: track, action: Action::Confirm(Confirm::DisableModules) });
     let y = widgets::footnote(&mut c, t, f, track.y + track.h, l.pick(texts::root_modules::DISABLE_ALL_NOTE));
     (c, out, y)
+}
+
+/// The LSPosed modules: each a card with the switch that serves it, and a
+/// swipe that leaves every one of them out of the next start.
+pub fn lsposed(cx: &Ctx) -> Frame {
+    let (t, l) = (cx.t, cx.state.lang);
+    let (mut c, mut out, mut bottom) = lsposed_on(cx, long_page(cx));
+    if fitted(t, bottom) > c.h {
+        (c, out, bottom) = lsposed_on(cx, sheet(cx, fitted(t, bottom), t.pal.bg));
+    }
+    Frame::new(t, fit(c, t, bottom), out, l.pick(texts::page::LSPOSED), t.m.content_top)
+}
+
+fn lsposed_on(cx: &Ctx, mut c: Canvas) -> (Canvas, Vec<Hit>, f32) {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut out = Vec::new();
+    let top = t.m.content_top;
+    let store = match &s.lsposed {
+        None => {
+            let (said, why) = match &s.data {
+                Data::Failed(why) => (texts::lsposed::UNREADABLE, Some(why.as_str())),
+                Data::Erased => (texts::lsposed::UNREADABLE, Some(l.pick(texts::data::ERASED))),
+                _ => (texts::lsposed::READING, None),
+            };
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(said)).trail(Trail::None)]);
+            let y = match why {
+                Some(why) => widgets::footnote(&mut c, t, f, list.bottom, why),
+                None => list.bottom,
+            };
+            return (c, out, y);
+        }
+        Some(Err(why)) => {
+            let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::lsposed::UNREADABLE)).trail(Trail::None)]);
+            let y = widgets::footnote(&mut c, t, f, list.bottom, why);
+            return (c, out, y);
+        }
+        Some(Ok(store)) => store,
+    };
+    if !store.installed {
+        let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::lsposed::NO_LSPOSED)).trail(Trail::None)]);
+        let y = widgets::footnote(&mut c, t, f, list.bottom, l.pick(texts::lsposed::NO_LSPOSED_NOTE));
+        return (c, out, y);
+    }
+    if store.modules.is_empty() {
+        let list = widgets::list(&mut c, t, f, top, &[Row::new(l.pick(texts::lsposed::NONE)).trail(Trail::None)]);
+        return (c, out, list.bottom);
+    }
+    let y = widgets::section_first(&mut c, t, f, top, "LSPosed");
+    let subs: Vec<String> = store.modules.iter().map(|m| lsposed_sub(l, m)).collect();
+    let tags: Vec<Vec<(&str, Rgba)>> = store
+        .modules
+        .iter()
+        .map(|m| match m.enabled {
+            true => Vec::new(),
+            false => vec![(l.pick(texts::root_modules::LEFT_OUT), t.pal.value)],
+        })
+        .collect();
+    let cards: Vec<widgets::ModuleCard> = store
+        .modules
+        .iter()
+        .enumerate()
+        .map(|(i, m)| widgets::ModuleCard {
+            name: &m.name,
+            sub: &subs[i],
+            description: m.description.as_deref(),
+            tags: &tags[i],
+            id: &m.package,
+            served: m.enabled,
+            action: None,
+            undo: false,
+        })
+        .collect();
+    let cards = widgets::module_cards(&mut c, t, f, y, &cards);
+    out.extend(hits(&cards.switches, &(0..store.modules.len()).map(Action::LsposedServed).collect::<Vec<_>>()));
+    let (label, danger) = confirm_label(Confirm::DisableLsposed, s);
+    let track = widgets::confirm(&mut c, t, f, cards.bottom + t.m.dp(24.0), label, danger, s.confirm);
+    out.push(Hit { rect: track, action: Action::Confirm(Confirm::DisableLsposed) });
+    let y = widgets::footnote(&mut c, t, f, track.y + track.h, l.pick(texts::root_modules::DISABLE_ALL_NOTE));
+    (c, out, y)
+}
+
+/// What an LSPosed module's card says under its name: its version and author
+/// where it has them, and how many apps it is scoped to.
+fn lsposed_sub(l: Lang, m: &LspModule) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(version) = &m.version {
+        parts.push(version.clone());
+    }
+    if let Some(author) = &m.author {
+        parts.push(author.clone());
+    }
+    parts.push(texts::lsposed::scope(l, m.scope));
+    parts.join(", ")
 }
 
 /// What a module's card says under its name, in the monospaced face: its

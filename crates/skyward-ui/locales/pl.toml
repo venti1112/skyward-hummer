@@ -634,6 +634,7 @@ wipe = "Czyszczenie danych"
 relabel = "Konteksty SELinux"
 filesystems = "Systemy plików"
 smb = "SMB"
+lsposed = "Moduły LSPosed"
 
 [home]
 tap_to_see_why = "Kliknij, aby poznać powód"
@@ -1039,6 +1040,7 @@ specs = "wszystkie parametry specyfikacja"
 license = "licencje licencja"
 fonts = "czcionki czcionka interfejsu"
 smb = "smb cifs samba udzial siec pamiec serwer"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "Zawartość"
@@ -1721,6 +1723,14 @@ one = "{n} moduł"
 few = "{n} moduły"
 many = "{n} modułów"
 other = "{n} modułu"
+
+[lsposed]
+reading = "Odczyt modułów LSPosed…"
+unreadable = "Nie można odczytać modułów LSPosed"
+no_lsposed = "Brak LSPosed"
+no_lsposed_note = "LSPosed przechowuje swoje moduły w /data/adb/lspd. Zainstaluj LSPosed i uruchom go raz, aby jego moduły pojawiły się tutaj."
+none = "Brak modułów LSPosed"
+scope = "Zakres: {n}"
 
 [shade]
 title = "Centrum sterowania"

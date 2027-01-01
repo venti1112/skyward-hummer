@@ -22,6 +22,8 @@ mod inspect;
 #[cfg(target_os = "android")]
 mod keys;
 #[cfg(target_os = "android")]
+mod lsposed;
+#[cfg(target_os = "android")]
 mod merge;
 #[cfg(target_os = "android")]
 mod modules;

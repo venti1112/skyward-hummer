@@ -619,6 +619,7 @@ wipe = "清除資料"
 relabel = "修復 SELinux 上下文"
 filesystems = "檔案系統"
 smb = "SMB"
+lsposed = "LSPosed 模組"
 
 [home]
 tap_to_see_why = "點按查看原因"
@@ -1012,6 +1013,7 @@ specs = "quanbucanshuyuxinxi qbcsyxx canshu"
 license = "kaiyuanxuke kyxk"
 fonts = "jiemianziti jmzt ziti dengkuan"
 smb = "smb cifs samba wanglu cunchu gongxiang server"
+lsposed = "lsposed xposed lspmokuai lspmk"
 
 [backup]
 contents = "備份內容"
@@ -1670,6 +1672,14 @@ failed = "模組未能安裝"
 choose_on_smb = "選擇 SMB 伺服器中的模組"
 [root_modules.count]
 other = "{n} 個模組"
+
+[lsposed]
+reading = "正在讀取 LSPosed 模組…"
+unreadable = "無法讀取 LSPosed 模組"
+no_lsposed = "未偵測到 LSPosed"
+no_lsposed_note = "LSPosed 將其模組儲存在 /data/adb/lspd。請先安裝 LSPosed 並啟動一次，才能在這裡管理其模組。"
+none = "沒有 LSPosed 模組"
+scope = "作用域：{n}"
 
 [shade]
 title = "控制中心"

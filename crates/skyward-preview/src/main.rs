@@ -12,6 +12,7 @@ use skyward_net::release::{Release, Unanswered};
 use skyward_net::saved::{Saved, SavedNetworks, Secret};
 use skyward_net::supplicant::Security;
 use skyward_net::wlan::{Bands, Joined, Link, Network, Power, Stage as Joining, Traffic, Wlan};
+use skyward_root::lsposed::{LspModule, Lsposed};
 use skyward_root::{Installed, Module, Solution, Store};
 use skyward_systems::{Named, Other, Overview, Who};
 use skyward_ui::app::{
@@ -131,6 +132,28 @@ fn phone_modules() -> Store {
     hosts.removing = true;
     let installed = Installed { solution: Solution::Magisk, version: Some("27.0".into()), version_code: Some(27000) };
     Store { installed: Some(installed), modules: vec![busybox, hosts, zram] }
+}
+
+/// Four LSPosed modules, one of them left out.
+fn phone_lsposed() -> Lsposed {
+    let module = |package: &str, name: &str, version: &str, author: &str, enabled: bool, scope: usize| LspModule {
+        package: package.into(),
+        name: name.into(),
+        version: Some(version.into()),
+        author: Some(author.into()),
+        description: Some("Hooks the system to add what the stock settings leave out.".into()),
+        enabled,
+        scope,
+    };
+    Lsposed {
+        installed: true,
+        modules: vec![
+            module("com.suqi8.oshin", "OSHN", "1.9.0", "suqi8", true, 62),
+            module("com.luckyzyx.luckytool", "LuckyTool", "3.2.1", "luckyzyx", true, 58),
+            module("dev.puitheme.iosstatusbar", "iOS Status Bar", "1.2.0", "PuiTheme", true, 2),
+            module("io.github.xiaotong6666.fusehide", "FuseHide", "1.0.3", "xiaotong6666", false, 0),
+        ],
+    }
 }
 
 fn phone_filesystems(open: bool) -> Vec<FsRow> {
@@ -685,7 +708,7 @@ fn main() -> Result<()> {
     let adding = |app: &mut App, name: &str, security: Security, field: Field, choosing: bool| {
         app.state.adding = Some(Adding { name: name.into(), security, field, choosing });
     };
-    let pages: [PageShot; 243] = [
+    let pages: [PageShot; 245] = [
         ("11-install-light-locked", Screen::Install, false, &|app| {
             app.state.data = Data::Locked { user: 0, keys: Keys::Digits, checking: false };
         }),
@@ -1591,6 +1614,8 @@ fn main() -> Result<()> {
         ("190-modules-light", Screen::Modules, false, &|app| app.set_modules(Ok(phone_modules()))),
         ("191-modules-dark", Screen::Modules, true, &|app| app.set_modules(Ok(phone_modules()))),
         ("192-modules-light-no-root", Screen::Modules, false, &|app| app.set_modules(Ok(Store::default()))),
+        ("195-lsposed-light", Screen::Lsposed, false, &|app| app.set_lsposed(Ok(phone_lsposed()))),
+        ("196-lsposed-dark", Screen::Lsposed, true, &|app| app.set_lsposed(Ok(phone_lsposed()))),
     ];
     // The decrypt page once the phone's secure hardware has turned down
     // what was entered: said wrong, a pattern still on the grid, and held

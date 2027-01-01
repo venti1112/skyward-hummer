@@ -9,7 +9,9 @@ workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
+apk-info-axml = "1.1.2"
 libc = { workspace = true }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
 zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]

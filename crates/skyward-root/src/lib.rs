@@ -9,6 +9,7 @@ use std::fs;
 use std::path::Path;
 
 pub mod install;
+pub mod lsposed;
 pub mod module;
 pub mod perm;
 pub mod script;

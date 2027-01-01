@@ -2223,7 +2223,7 @@ const MODULE_ID_PX: f32 = 12.0;
 
 /// A module as its own card on the modules page: what it is, what it does,
 /// whether the solution serves it at the next start, and the button that
-/// has it taken away.
+/// has it taken away where it has one.
 pub struct ModuleCard<'a> {
     pub name: &'a str,
     /// The module's version, author and size.
@@ -2236,8 +2236,8 @@ pub struct ModuleCard<'a> {
     pub id: &'a str,
     /// Whether the solution serves it at the next start.
     pub served: bool,
-    /// What the button at the foot says.
-    pub action: &'a str,
+    /// What the button at the foot says, where the card has one.
+    pub action: Option<&'a str>,
     /// The button takes the removal back rather than asks for it.
     pub undo: bool,
 }
@@ -2339,13 +2339,20 @@ pub fn module_cards(c: &mut Canvas, t: &Theme, f: &Fonts, top: f32, cards: &[Mod
         c.fill_rect(x, cy, room, t.m.dp(0.5), t.pal.track);
         cy += m.dp(0.5) + m.dp(MODULE_RULE_GAP);
         let action_px = m.dp(MODULE_ACTION_PX);
-        let action_w = c.text_width(&f.heading, card.action, action_px) + m.dp(MODULE_ACTION_PAD * 2.0);
-        let (action_h, action_x) = (m.dp(MODULE_ACTION_H), right - m.dp(MODULE_PAD) - action_w);
-        let (fill, ink) = if card.undo { (t.pal.badge, t.pal.accent) } else { (t.pal.danger_soft, t.pal.danger) };
-        c.fill_round_rect(action_x, cy, action_w, action_h, action_h / 2.0, fill);
-        c.text_center_in(&f.heading, card.action, action_x + action_w / 2.0, cy + action_h / 2.0, action_px, ink, action_w - m.dp(MODULE_ACTION_PAD));
-        actions.push(Rect::new(action_x - m.dp(8.0), cy - m.dp(7.0), action_w + m.dp(8.0), action_h + m.dp(14.0)));
-        c.text_vc(&f.body, card.id, x, cy + action_h / 2.0, m.dp(MODULE_ID_PX), tone.value, Some(action_x - x - m.dp(8.0)));
+        let action_h = m.dp(MODULE_ACTION_H);
+        let id_room = match card.action {
+            Some(action) => {
+                let action_w = c.text_width(&f.heading, action, action_px) + m.dp(MODULE_ACTION_PAD * 2.0);
+                let action_x = right - m.dp(MODULE_PAD) - action_w;
+                let (fill, ink) = if card.undo { (t.pal.badge, t.pal.accent) } else { (t.pal.danger_soft, t.pal.danger) };
+                c.fill_round_rect(action_x, cy, action_w, action_h, action_h / 2.0, fill);
+                c.text_center_in(&f.heading, action, action_x + action_w / 2.0, cy + action_h / 2.0, action_px, ink, action_w - m.dp(MODULE_ACTION_PAD));
+                actions.push(Rect::new(action_x - m.dp(8.0), cy - m.dp(7.0), action_w + m.dp(8.0), action_h + m.dp(14.0)));
+                action_x - x - m.dp(8.0)
+            }
+            None => room,
+        };
+        c.text_vc(&f.body, card.id, x, cy + action_h / 2.0, m.dp(MODULE_ID_PX), tone.value, Some(id_room));
         y += h + m.card_gap;
     }
     ModuleCards { bottom: (y - m.card_gap).max(top), switches, actions }
@@ -4199,7 +4206,7 @@ mod tests {
                 tags,
                 id: "busybox",
                 served: true,
-                action: "Remove",
+                action: Some("Remove"),
                 undo: false,
             }
         }

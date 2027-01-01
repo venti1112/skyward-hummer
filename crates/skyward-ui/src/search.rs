@@ -64,6 +64,7 @@ pub const ENTRIES: &[Entry] = &[
     entry(page::FILESYSTEMS, ADVANCED, Screen::Filesystems, keys::FILESYSTEMS),
     entry(page::PARTITIONS, ADVANCED, Screen::Partitions, keys::PARTITIONS),
     entry(page::SMB, ADVANCED, Screen::Smb, keys::SMB),
+    entry(page::LSPOSED, ADVANCED, Screen::Lsposed, keys::LSPOSED),
     entry(page::LOGS, ADVANCED, Screen::Logs, keys::LOGS),
     entry(page::UPDATE, ADVANCED, Screen::Update, keys::UPDATE),
     entry(SETTINGS, HOME, Screen::Settings, keys::SETTINGS),

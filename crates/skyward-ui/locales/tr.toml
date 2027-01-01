@@ -624,6 +624,7 @@ wipe = "Verileri temizle"
 relabel = "SELinux bağlamlarını düzelt"
 filesystems = "Dosya sistemleri"
 smb = "SMB"
+lsposed = "LSPosed modülleri"
 
 [home]
 tap_to_see_why = "Nedenini görmek için dokunun"
@@ -1021,6 +1022,7 @@ specs = "ozellikler donanim bilgi"
 license = "lisans acik kaynak"
 fonts = "yazi tipi arayuz"
 smb = "smb cifs samba paylasim ag depolama sunucu"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "İçerik"
@@ -1687,6 +1689,14 @@ choose_on_smb = "SMB sunucusundan modül seç"
 [root_modules.count]
 one = "{n} modül"
 other = "{n} modül"
+
+[lsposed]
+reading = "LSPosed modülleri okunuyor…"
+unreadable = "LSPosed modülleri okunamıyor"
+no_lsposed = "LSPosed yok"
+no_lsposed_note = "LSPosed modüllerini /data/adb/lspd altında tutar. Modüllerinin burada görünmesi için LSPosed'u kurup bir kez başlatın."
+none = "LSPosed modülü yok"
+scope = "Kapsam: {n}"
 
 [shade]
 title = "Kontrol merkezi"

@@ -629,6 +629,7 @@ wipe = "Cancella dati"
 relabel = "Correggi contesti SELinux"
 filesystems = "File system"
 smb = "SMB"
+lsposed = "Moduli LSPosed"
 
 [home]
 tap_to_see_why = "Tocca per vedere il motivo"
@@ -1030,6 +1031,7 @@ specs = "specifiche caratteristiche processore batteria"
 license = "licenza licenze codice aperto"
 fonts = "carattere caratteri tipo"
 smb = "smb cifs samba condivisione rete archiviazione server"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "Contenuto"
@@ -1704,6 +1706,14 @@ choose_on_smb = "Scegli un modulo sul server SMB"
 one = "{n} modulo"
 many = "{n} moduli"
 other = "{n} moduli"
+
+[lsposed]
+reading = "Lettura dei moduli LSPosed…"
+unreadable = "Impossibile leggere i moduli LSPosed"
+no_lsposed = "Nessun LSPosed"
+no_lsposed_note = "LSPosed conserva i suoi moduli in /data/adb/lspd. Installa LSPosed e avvialo una volta per vedere qui i suoi moduli."
+none = "Nessun modulo LSPosed"
+scope = "Ambito: {n}"
 
 [shade]
 title = "Centro di controllo"

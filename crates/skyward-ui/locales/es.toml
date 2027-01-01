@@ -629,6 +629,7 @@ wipe = "Borrar datos"
 relabel = "Corregir contextos SELinux"
 filesystems = "Sistemas de archivos"
 smb = "SMB"
+lsposed = "Módulos de LSPosed"
 
 [home]
 tap_to_see_why = "Toca para ver el motivo"
@@ -1030,6 +1031,7 @@ specs = "especificaciones caracteristicas bateria procesador"
 license = "licencia licencias codigo abierto"
 fonts = "fuente fuentes tipografia letra"
 smb = "smb cifs samba recurso red almacenamiento servidor"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "Contenido"
@@ -1704,6 +1706,14 @@ choose_on_smb = "Elegir un módulo en el servidor SMB"
 one = "{n} módulo"
 many = "{n} módulos"
 other = "{n} módulos"
+
+[lsposed]
+reading = "Leyendo los módulos de LSPosed…"
+unreadable = "No se pueden leer los módulos de LSPosed"
+no_lsposed = "Sin LSPosed"
+no_lsposed_note = "LSPosed guarda sus módulos en /data/adb/lspd. Instala LSPosed e inícialo una vez para ver sus módulos aquí."
+none = "No hay módulos de LSPosed"
+scope = "Alcance: {n}"
 
 [shade]
 title = "Centro de control"

@@ -714,6 +714,7 @@ wipe = "Wipe data"
 relabel = "Fix SELinux contexts"
 filesystems = "Filesystems"
 smb = "SMB"
+lsposed = "LSPosed modules"
 
 [home]
 # Under the word that the second system did not start.
@@ -1175,6 +1176,7 @@ specs = "specs"
 license = "license agpl"
 fonts = "font misans kirkmono"
 smb = "smb cifs samba share network storage server"
+lsposed = "lsposed xposed"
 
 # The backup page: what to take, where it goes, and how.
 [backup]
@@ -1968,6 +1970,14 @@ choose_on_smb = "Choose a module on the SMB server"
 [root_modules.count]
 one = "{n} module"
 other = "{n} modules"
+
+[lsposed]
+reading = "Reading the LSPosed modules…"
+unreadable = "The LSPosed modules can't be read"
+no_lsposed = "No LSPosed"
+no_lsposed_note = "LSPosed keeps its modules under /data/adb/lspd. Install LSPosed and start it once to have its modules here."
+none = "No LSPosed modules"
+scope = "Scope: {n}"
 
 [shade]
 title = "Control centre"

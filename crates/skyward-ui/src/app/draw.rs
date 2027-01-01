@@ -844,6 +844,7 @@ mod tests {
             Screen::Files,
             Screen::Terminal,
             Screen::Modules,
+            Screen::Lsposed,
             Screen::Language,
             Screen::TimeZone,
             Screen::TimeZones(Region::Asia),

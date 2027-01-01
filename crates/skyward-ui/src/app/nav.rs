@@ -442,6 +442,7 @@ impl App {
             Screen::Filesystems => vec![Effect::ReadFilesystems],
             Screen::Partitions => vec![Effect::ReadPartitions],
             Screen::Modules => vec![Effect::ReadModules],
+            Screen::Lsposed => vec![Effect::ReadLsposed],
             Screen::Slot | Screen::Reboot => vec![Effect::ReadSlots],
             Screen::Systems => vec![Effect::ReadSystems],
             Screen::Restore => vec![self.find_backups()],

@@ -619,6 +619,7 @@ wipe = "データを消去"
 relabel = "SELinux コンテキストを修復"
 filesystems = "ファイルシステム"
 smb = "SMB"
+lsposed = "LSPosed モジュール"
 
 [home]
 tap_to_see_why = "タップして原因を表示"
@@ -1012,6 +1013,7 @@ specs = "shiyou supekku subetenoshiyou"
 license = "raisensu opunsosu"
 fonts = "fonto shotai toufuku"
 smb = "smb cifs samba kyoyu network storage server"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "バックアップ内容"
@@ -1670,6 +1672,14 @@ failed = "モジュールをインストールできませんでした"
 choose_on_smb = "SMB サーバーからモジュールを選択"
 [root_modules.count]
 other = "{n} 個のモジュール"
+
+[lsposed]
+reading = "LSPosed モジュールを読み込み中…"
+unreadable = "LSPosed モジュールを読み込めません"
+no_lsposed = "LSPosed がありません"
+no_lsposed_note = "LSPosed はモジュールを /data/adb/lspd に保存します。LSPosed を導入して一度起動すると、ここにモジュールが表示されます。"
+none = "LSPosed モジュールがありません"
+scope = "スコープ: {n}"
 
 [shade]
 title = "コントロールセンター"

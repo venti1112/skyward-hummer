@@ -634,6 +634,7 @@ wipe = "Очистка данных"
 relabel = "Исправить контексты SELinux"
 filesystems = "Файловые системы"
 smb = "SMB"
+lsposed = "Модули LSPosed"
 
 [home]
 tap_to_see_why = "Нажмите, чтобы узнать причину"
@@ -1039,6 +1040,7 @@ specs = "parametry kharakteristiki"
 license = "litsenziya licenziya"
 fonts = "shrift shrifty"
 smb = "smb cifs samba obshchiy set hranilishche server"
+lsposed = "lsposed xposed"
 
 [backup]
 contents = "Содержимое"
@@ -1721,6 +1723,14 @@ one = "{n} модуль"
 few = "{n} модуля"
 many = "{n} модулей"
 other = "{n} модуля"
+
+[lsposed]
+reading = "Чтение модулей LSPosed…"
+unreadable = "Не удаётся прочитать модули LSPosed"
+no_lsposed = "LSPosed не найден"
+no_lsposed_note = "LSPosed хранит свои модули в /data/adb/lspd. Установите LSPosed и запустите его один раз, чтобы его модули появились здесь."
+none = "Модулей LSPosed нет"
+scope = "Область: {n}"
 
 [shade]
 title = "Центр управления"
